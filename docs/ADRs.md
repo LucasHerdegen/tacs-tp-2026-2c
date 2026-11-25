@@ -171,3 +171,19 @@ En este documento se registran las decisiones de arquitectura más importantes t
 4. **Pipeline desacoplado y límites de recursos en Compose**: El tráfico OTLP converge en `otel-collector` (`memory_limiter` + `batch`), que exporta trazas a `jaeger` (`MEMORY_MAX_TRACES=1500` en RAM para evitar OOM bajo ráfagas de carga) y métricas a `0.0.0.0:8889` (`resource_to_telemetry_conversion.enabled: true`) para scrapeo de `prometheus` cada `5s`. `grafana` se aprovisiona automáticamente vía YAML/JSON (`uid: tp5-busqueda-actividades`) y cada servicio declara límites explícitos de `cpus` y `mem_limit` en `docker-compose.yaml` (incluyendo un parámetro opcional `OBSERVABILIDAD_BUSQUEDA_DEMORA_MS` deshabilitado por defecto en `0` para reproducir demoras controladas de DB).
 
 **Consecuencias**: La aplicación emite trazas distribuidas correlacionadas navegador -> API -> MongoDB y métricas Prometheus con latencias y errores observables en tiempo real sin modificar el código ante cambios de backend de telemetría, y permitió detectar con evidencia cuantitativa el cuello de botella N+1 por `@DBRef` en el mapeo de actividades bajo alta concurrencia.
+
+
+## ADR 14: Despliegue en la Nube (Render) con Aislamiento Privado del Proveedor Legacy
+
+**Contexto**: Al desplegar la plataforma en Render, publicar `clima-legacy` como un `Web Service` viola la restricción de no exponer el binario a Internet, mientras que un `Background Worker` no habilita puertos TCP/HTTP entrantes para recibir consultas `/rpc`. Además, `fromService` con `property: hostport` inyecta direcciones sin esquema (`host:port`), el contenedor del backend incluye `-javaagent:/app/opentelemetry-javaagent.jar` (sin Collector desplegado en la nube) y puede exceder los 512 MB o fallar las sondas por defecto si no se acota el heap ni se configura el endpoint de salud.
+
+**Decisión**:
+1. **Topología declarativa en [`render.yaml`](../render.yaml)**:
+   - `tacs-clima-legacy` se declara como **Private Service (`type: pserv`)** en la misma región (`oregon`) que el backend, sin URL pública ni exposición a Internet, escuchando en el puerto `9978` dentro de la red privada.
+   - `tacs-backend` se declara como `Web Service` (`type: web`) conectado mediante `fromService` (`property: hostport`) y sondeado vía `healthCheckPath: /api/health` (`permitAll()` en `SecurityConfig`).
+   - `tacs-frontend` se declara como `Static Site` (`type: web`, `runtime: static`) con rewrite SPA `/* -> /index.html` y `VITE_API_URL`.
+2. **Normalización `host:port` y carga de sesión en Render**: [`LegacyClimaConfig`](../backend/src/main/java/com/tacs/backend/config/LegacyClimaConfig.java) normaliza `legacy.clima.base-url` anteponiendo `http://` cuando falta el esquema (`tacs-clima-legacy:9978`), y [`legacy-clima/entrypoint.sh`](../legacy-clima/entrypoint.sh) incorpora soporte para Render Secret Files (`/etc/secrets/token.json`) además de `LEGACY_CLIMA_TOKEN_JSON` sin versionar credenciales.
+3. **Estabilidad y disponibilidad del backend en la nube**: En `render.yaml` se configuran `OTEL_SDK_DISABLED=true` (evita bloqueos/reintentos gRPC del agente OTel cuando no hay Collector y reduce consumo de RAM) y `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0` (evita OOM Kill en contenedores de 512 MB), documentando todo el proceso y diagnóstico operativo en [`docs/despliegue-nube.md`](despliegue-nube.md).
+
+**Consecuencias**: El despliegue en Render reproduce el aislamiento de red de Docker Compose manteniendo oculto al servicio legacy en la red privada, conserva el archivo `token.json` fuera de Git y asegura que el backend responda de forma estable a las sondas de salud y peticiones de usuario.
+

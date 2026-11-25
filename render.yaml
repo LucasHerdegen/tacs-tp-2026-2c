@@ -1,0 +1,77 @@
+services:
+  # Proveedor Legacy: Private Service (SIN URL publica; accesible solo en la red privada interna de Render)
+  - type: pserv
+    name: tacs-clima-legacy
+    runtime: docker
+    region: oregon
+    plan: starter
+    dockerfilePath: ./legacy-clima/Dockerfile
+    dockerContext: ./legacy-clima
+    envVars:
+      - key: PORT
+        value: "9978"
+      # Inyectar la sesion OAuth real obtenida localmente (nunca versionar en Git).
+      # Puede omitirse si se carga un Render Secret File llamado "token.json" (montado en /etc/secrets/token.json).
+      - key: LEGACY_CLIMA_TOKEN_JSON
+        sync: false
+
+  # Backend API REST + Bot de Telegram: unico servicio backend expuesto a Internet
+  - type: web
+    name: tacs-backend
+    runtime: docker
+    region: oregon
+    plan: starter
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_TIMEZONE
+        value: America/Argentina/Buenos_Aires
+      - key: TZ
+        value: America/Argentina/Buenos_Aires
+      # Sin OTel Collector desplegado en Render, deshabilitar el SDK del javaagent evita intentos fallidos OTLP y reduce RAM
+      - key: OTEL_SDK_DISABLED
+        value: "true"
+      # Acota el heap de la JVM para evitar OOM Kill en contenedores de 512 MB
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:MaxRAMPercentage=75.0"
+      # Resuelve host:port por DNS privado de Render; LegacyClimaConfig antepone http:// automaticamente
+      - key: LEGACY_CLIMA_BASE_URL
+        fromService:
+          type: pserv
+          name: tacs-clima-legacy
+          property: hostport
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: WEATHERAPI_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
+      - key: LEGACY_CLIMA_API_TOKEN
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+
+  # Frontend SPA: Static Site servido por CDN HTTPS
+  - type: web
+    name: tacs-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      # URL HTTPS publica de tacs-backend sin barra final (ej. https://tacs-backend.onrender.com)
+      - key: VITE_API_URL
+        sync: false

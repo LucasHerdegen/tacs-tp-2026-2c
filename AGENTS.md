@@ -16,12 +16,12 @@ Este repositorio implementa una plataforma para organizar actividades grupales, 
 - `legacy-clima/` — Contenedor Docker para el binario `tacs-linux-amd64`: puente TCP `socat` (`0.0.0.0:9978` -> `127.0.0.1:9977`), supervisor ante crashes (`os.Exit(1)`) e inyección de sesión real `token.json` (volumen `:ro` desde `legacy-clima/secrets/` o variable `LEGACY_CLIMA_TOKEN_JSON`).
 - `observability/` — Configuración de `otel-collector`, `prometheus` y aprovisionamiento de datasources/dashboards de `grafana` (`tp5-busqueda-actividades`).
 - `scripts/` — Scripts PowerShell reproducibles de pruebas de carga (`load-test-legacy.ps1`, `load-test-observabilidad.ps1`).
-- `docs/` — Registro de decisiones de arquitectura ([docs/ADRs.md](docs/ADRs.md)), ingeniería inversa y resiliencia del servicio legacy ([docs/proveedor-clima-legacy.md](docs/proveedor-clima-legacy.md)) e histórico de prompts ([docs/prompts.md](docs/prompts.md)).
+- `docs/` — Registro de decisiones de arquitectura ([docs/ADRs.md](docs/ADRs.md)), ingeniería inversa y resiliencia del servicio legacy ([docs/proveedor-clima-legacy.md](docs/proveedor-clima-legacy.md)), guía de despliegue en Render ([docs/despliegue-nube.md](docs/despliegue-nube.md)) e histórico de prompts ([docs/prompts.md](docs/prompts.md)).
 - `prompts/` — Archivo histórico de prompts utilizados durante el TP (conservar sin cambios salvo pedido expreso).
 - `diagramas/` — Diagramas de clases e integración (`class-diagram.puml`, `notification-integration.md`).
 - `correcciones/` *(local, ignorado en Git)* — Devoluciones de entregas (`correcciones-entrega-*.txt`) y subcarpeta `correcciones/contexto/` con los **enunciados oficiales de los Trabajos Prácticos** (`TP TACS 2026C2.md`, Entrega 4, TP5 Observability). Úsala como referencia de requisitos cuando esté disponible localmente; nunca intentes versionarla.
 - `bin/` *(local, ignorado en Git)* — Binarios originales del proveedor de clima legacy provistos por la cátedra.
-- `docker-compose.yaml` y `.env.example` — Definición del stack completo de 8 servicios (`mongodb`, `clima-legacy`, `jaeger`, `otel-collector`, `prometheus`, `grafana`, `backend`, `frontend`).
+- `docker-compose.yaml`, `render.yaml` y `.env.example` — Definición del stack local de 8 servicios (`mongodb`, `clima-legacy`, `jaeger`, `otel-collector`, `prometheus`, `grafana`, `backend`, `frontend`) y Blueprint de despliegue en la nube (Render).
 - `.github/workflows/ci.yml` — Pipeline de CI para compilar/testear backend (con `mongo:6`) y lint/build de frontend.
 - `.agents/` — Configuración del harness: skills en `.agents/skills/` y hooks de ciclo de vida en `.agents/hooks.json`.
 

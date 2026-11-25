@@ -4,6 +4,7 @@ set -euo pipefail
 CONFIG_DIR="/root/.config/tacs"
 TOKEN_FILE="${CONFIG_DIR}/token.json"
 MOUNTED_TOKEN_FILE="/run/secrets/clima-legacy/token.json"
+RENDER_SECRET_TOKEN_FILE="/etc/secrets/token.json"
 mkdir -p "${CONFIG_DIR}"
 
 if [ -n "${LEGACY_CLIMA_TOKEN_JSON:-}" ]; then
@@ -14,6 +15,10 @@ elif [ -f "${MOUNTED_TOKEN_FILE}" ] && [ -s "${MOUNTED_TOKEN_FILE}" ]; then
   cp "${MOUNTED_TOKEN_FILE}" "${TOKEN_FILE}"
   chmod 600 "${TOKEN_FILE}"
   echo "[clima-legacy] Sesion cargada desde el secreto montado (${MOUNTED_TOKEN_FILE})."
+elif [ -f "${RENDER_SECRET_TOKEN_FILE}" ] && [ -s "${RENDER_SECRET_TOKEN_FILE}" ]; then
+  cp "${RENDER_SECRET_TOKEN_FILE}" "${TOKEN_FILE}"
+  chmod 600 "${TOKEN_FILE}"
+  echo "[clima-legacy] Sesion cargada desde Render Secret File (${RENDER_SECRET_TOKEN_FILE})."
 elif [ -f "${TOKEN_FILE}" ] && [ -s "${TOKEN_FILE}" ]; then
   echo "[clima-legacy] Sesion encontrada en ${TOKEN_FILE}."
 else
@@ -26,14 +31,15 @@ Para generar la sesion con tu cuenta institucional (@frba.utn.edu.ar):
        - Linux:   gzip -dc legacy-clima/tacs-linux-amd64.gz > /tmp/tacs-linux-amd64 && chmod +x /tmp/tacs-linux-amd64 && /tmp/tacs-linux-amd64
        - macOS:   ./bin/bin/tacs-darwin-arm64 (o tacs-darwin-amd64)
      y completa el inicio de sesion de Google con tu cuenta @frba.utn.edu.ar.
-  2. Copia el API token impreso en consola a LEGACY_CLIMA_API_TOKEN en tu archivo .env.
+  2. Copia el API token impreso en consola a LEGACY_CLIMA_API_TOKEN en tu archivo .env (o Render).
   3. Inyecta el archivo token.json generado por el binario (sin versionarlo en Git):
        - Local (Docker Compose): copia token.json en legacy-clima/secrets/token.json
          (origen: %APPDATA%\tacs\token.json en Windows, ~/.config/tacs/token.json en Linux,
          ~/Library/Application Support/tacs/token.json en macOS), o configura LEGACY_CLIMA_TOKEN_DIR en .env.
-       - Nube / sin volumenes: define la variable secreta LEGACY_CLIMA_TOKEN_JSON con el JSON completo.
+       - Render / nube: carga el Secret File token.json (disponible en /etc/secrets/token.json)
+         o define la variable secreta LEGACY_CLIMA_TOKEN_JSON con el JSON completo.
 
-Consulta README.md para el paso a paso detallado.
+Consulta README.md y docs/despliegue-nube.md para el paso a paso detallado.
 EOF
   exit 1
 fi

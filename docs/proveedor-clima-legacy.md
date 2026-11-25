@@ -53,7 +53,7 @@ El binario provisto por la cátedra (`bin/bin/tacs-linux-amd64`) presenta tres p
 
 1. **Bridge TCP interno (`socat`)**: El binario escucha únicamente en loopback (`127.0.0.1:9977`, `main.main` en `0x9DE951`), lo que impide recibir conexiones directas en la interfaz `eth0` del contenedor. `legacy-clima/entrypoint.sh` levanta `socat TCP-LISTEN:9978,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:9977`, exponiendo el puerto `9978` sólo a la red interna de Docker Compose (`expose: ["9978"]`, sin `ports:` hacia el host).
 2. **Supervisor de proceso con reinicio automático**: Dado que el binario sufre crashes aleatorios (`os.Exit(1)`), `legacy-clima/entrypoint.sh` envuelve la ejecución de `/app/tacs-linux-amd64` en un bucle supervisor que detecta la caída del proceso y lo relanza automáticamente en `1s` sin perder el contenedor ni su dirección IP, complementado con `restart: unless-stopped` en `docker-compose.yaml`.
-3. **Persistencia e inyección segura de sesión real (`token.json`)**: El binario busca al iniciar el archivo `~/.config/tacs/token.json` (`/root/.config/tacs/token.json` en el contenedor) e imprime `session restored` sin pedir login interactivo. `docker-compose.yaml` monta en modo solo lectura la carpeta local `legacy-clima/secrets/` (ignorando `**/token.json` en `.gitignore`) en `/run/secrets/clima-legacy:ro` —configurable mediante `LEGACY_CLIMA_TOKEN_DIR`— y admite opcionalmente la variable de entorno `LEGACY_CLIMA_TOKEN_JSON` para despliegues en la nube. Al iniciar, `entrypoint.sh` valida la presencia de esa sesión real y la copia a `/root/.config/tacs/token.json` con permisos `600`; si falta, imprime instrucciones claras de inicio de sesión y termina con código de error `1`.
+3. **Persistencia e inyección segura de sesión real (`token.json`)**: El binario busca al iniciar el archivo `~/.config/tacs/token.json` (`/root/.config/tacs/token.json` en el contenedor) e imprime `session restored` sin pedir login interactivo. `docker-compose.yaml` monta en modo solo lectura la carpeta local `legacy-clima/secrets/` (ignorando `**/token.json` en `.gitignore`) en `/run/secrets/clima-legacy:ro` —configurable mediante `LEGACY_CLIMA_TOKEN_DIR`—, mientras que en despliegues en la nube como Render `entrypoint.sh` admite tanto la variable secreta `LEGACY_CLIMA_TOKEN_JSON` como Render Secret Files (`/etc/secrets/token.json`). Al iniciar, `entrypoint.sh` valida la presencia de esa sesión real y la copia a `/root/.config/tacs/token.json` con permisos `600`; si falta, imprime instrucciones claras de inicio de sesión y termina con código de error `1`.
 
 ---
 
@@ -282,38 +282,78 @@ sequenceDiagram
 
 ## 7. Prueba de carga reproducible (2 escenarios)
 
-Se incluye el script automatizado [`scripts/load-test-legacy.ps1`](../scripts/load-test-legacy.ps1) que ejecuta una prueba de carga reproducible en los **dos escenarios requeridos por la cátedra**:
+Se incluye el script automatizado [`scripts/load-test-legacy.ps1`](../scripts/load-test-legacy.ps1) (compatible con Windows PowerShell 5.1 y PowerShell 7+) para ejercitar de forma concurrente y sin sesgo de caché los **dos escenarios requeridos por la cátedra**:
 
-1. **Escenario 1 (`clima-legacy` activo con fallas aleatorias)**: Configura el usuario de prueba en `LEGACY`, asegura actividades en distintas coordenadas y lanza peticiones concurrentes contra `/api/actividades/{id}/clima`.
-2. **Escenario 2 (`clima-legacy` caído / detenido)**: Detiene el contenedor `clima-legacy` (`docker compose stop clima-legacy`), lanza la misma ráfaga concurrente verificando la apertura del Circuit Breaker y el fallback automático a `WeatherAPI`, y al finalizar vuelve a levantar `clima-legacy`.
+1. **Escenario 1 (`LegacyActivo` — `clima-legacy` encendido con fallas aleatorias)**: Crea usuarios virtuales independientes con preferencia `LEGACY`, genera actividades con coordenadas únicas no repetidas y dispara todas las consultas en paralelo mediante un `RunspacePool` con barrera de arranque simultáneo contra `GET /api/actividades/{id}/clima`.
+2. **Escenario 2 (`LegacyCaido` — `clima-legacy` detenido)**: Detiene el contenedor `clima-legacy` (`docker compose stop clima-legacy`), crea un segundo lote de actividades con coordenadas disjuntas respecto del Escenario 1, ejecuta la misma ráfaga concurrente para verificar la apertura del Circuit Breaker y el fallback automático a `WeatherAPI`, y al finalizar vuelve a iniciar el contenedor (`docker compose start clima-legacy`).
 
-### 7.1. Cómo ejecutar la prueba de carga
+### 7.1. Diseño metodológico (concurrencia real y sin hits accidentales de caché)
 
-Con el stack levantado (`docker compose up -d`), ejecutar desde la raíz del repositorio:
+Para medir el comportamiento real del pipeline de resiliencia (timeouts, retries, circuit breaker, rate limiting y fallback) en lugar de medir únicamente aciertos de caché en memoria:
+
+- **Usuarios virtuales independientes (`min(Concurrency, TotalRequests)`)**: Cada hilo usa su propia cuenta registrada y autenticada con `proveedorClima = LEGACY`. De este modo el limitador por usuario (`5 req/s`) no frena artificialmente a todos los workers bajo una sola identidad y se ejercitan tanto el limitador global (`20 req/s`) como el aislamiento por usuario.
+- **Coordenadas únicas por request y por escenario**: En el modo por defecto (sin `-ReuseLocations`), cada petición consulta una actividad propia con coordenadas únicas dentro de Argentina continental en una grilla de paso `0.02°` (el doble de la cuantización `0.01°` de `LegacyProveedorClima.redondearDosDecimales`) más un desplazamiento aleatorio por corrida y un offset de `-2.00°` de latitud para el Escenario 2. Así cada request dispara cache misses reales y no comparte claves con el escenario previo.
+- **Sincronización de ráfaga y deltas reales**: Todos los workers esperan una barrera (`CountdownEvent` + `ManualResetEventSlim`) antes de iniciar el cronómetro global y realizan llamadas HTTP mediante `System.Net.Http.HttpClient`. Cuando se proveen credenciales de administrador (`-AdminPass` o `$env:ADMIN_PASSWORD`), el script toma un snapshot de `GET /api/admin/estadisticas` antes y después de cada escenario e informa el **delta** exacto (`DeltaLlamadas`, `DeltaExitosas`, `DeltaInvalidas`, `DeltaTimeouts`, `DeltaRateLimit`, `DeltaFallbacks`, `DeltaCacheHits`, `DeltaCacheMisses`).
+
+### 7.2. Parámetros y ejecución
+
+Con el stack completo levantado (`docker compose up -d`) y `.env` / `token.json` configurados, ejecutar desde la raíz del repositorio:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\load-test-legacy.ps1
+# Corrida por defecto (30 requests por escenario, 5 workers concurrentes, 30 ubicaciones únicas por escenario)
+powershell -ExecutionPolicy Bypass -File .\scripts\load-test-legacy.ps1 -AdminPass "<tu-admin-password>"
+
+# Ejemplo con mayor concurrencia y sólo el escenario activo
+powershell -ExecutionPolicy Bypass -File .\scripts\load-test-legacy.ps1 -TotalRequests 40 -Concurrency 8 -Scenario LegacyActivo -AdminPass "<tu-admin-password>"
+
+# Comparación explícita reutilizando 1 ubicación por usuario (para observar hits de caché)
+powershell -ExecutionPolicy Bypass -File .\scripts\load-test-legacy.ps1 -TotalRequests 30 -Concurrency 5 -ReuseLocations -AdminPass "<tu-admin-password>"
 ```
 
-Parámetros opcionales:
-- `-TotalRequests <int>` (por defecto `24` por escenario)
-- `-Concurrency <int>` (por defecto `6` workers concurrentes)
-- `-BaseUrl <string>` (por defecto `http://localhost:8080`)
+Parámetros soportados exactamente por [`scripts/load-test-legacy.ps1`](../scripts/load-test-legacy.ps1):
 
-### 7.2. Resultados comparativos en ambos escenarios
+| Parámetro | Tipo / Valores | Valor por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `-BaseUrl` | `string` | `http://localhost:8080` | URL base del backend a testear. |
+| `-TotalRequests` | `int` (`>= 1`) | `30` | Cantidad total de requests `GET /api/actividades/{id}/clima` por escenario. |
+| `-Concurrency` | `int` (`>= 1`) | `5` | Cantidad de workers paralelos (y usuarios virtuales máximos). |
+| `-AdminUser` | `string` | `admin` | Usuario administrador para consultar deltas en `/api/admin/estadisticas`. |
+| `-AdminPass` | `string` | `$env:ADMIN_PASSWORD` | Contraseña de administrador (si queda vacía se omiten los deltas). |
+| `-Scenario` | `All \| LegacyActivo \| LegacyCaido` | `All` | Escenario(s) a ejecutar. |
+| `-SkipDockerControl` | `switch` | `$false` | Evita ejecutar `docker compose stop/start clima-legacy` automáticamente. |
+| `-ReuseLocations` | `switch` | `$false` | Reutiliza 1 actividad por usuario para comparar explícitamente el impacto de la caché. |
 
-| Métrica | Escenario 1: `clima-legacy` Activo (con fallas aleatorias del binario) | Escenario 2: `clima-legacy` Caído (`docker compose stop clima-legacy`) |
-| :--- | :---: | :---: |
-| **Peticiones totales enviadas** | 24 | 24 |
-| **Respuestas HTTP 200 exitosas** | **24 / 24 (100%)** | **24 / 24 (100%)** |
-| **Respuestas HTTP 5xx al cliente** | **0 (0%)** | **0 (0%)** |
-| **Atendidas por `LEGACY` (directo o caché)** | 22 – 24 | 0 |
-| **Atendidas por Fallback (`WEATHER_API`)** | 0 – 2 (sólo si los 3 reintentos del primer miss fallan) | **24 (100% vía fallback automático)** |
-| **Estado del proveedor en `/api/admin/estadisticas`** | `OK` / `DEGRADADO` | `CAIDO` |
-| **Estado del Circuit Breaker** | `CLOSED` | `OPEN` (corte rápido en `< 1 ms` tras las primeras 5 fallas) |
-| **Cache Hit Ratio observado** | `> 70%` tras calentar las ubicaciones | N/A (circuito abierto redirige a `WeatherAPI`) |
+### 7.3. Verificación automatizada con stubs HTTP reales y criterios en vivo
 
-### 7.3. Interpretación de los resultados
+Los escenarios de timeouts reales, tasa de falla recuperable, apertura del Circuit Breaker, aislamiento por usuario y fallback concurrente con la configuración real de `application.properties` se encuentran automatizados en [`LegacyClimaResilienceStubTest`](../backend/src/test/java/com/tacs/backend/services/implem/legacyclima/LegacyClimaResilienceStubTest.java):
 
-- **En el Escenario 1**, las primeras consultas por cada par `(ubicación normalizada, hora)` atraviesan el pipeline de `Retry`: aunque el binario corrompa el 20% de las respuestas con `HTTP 200` malformado o cuelgue otro 20% de las conexiones, el validador (`LegacyClimaValidador`) y el `read-timeout` de `350ms` (acotado por el `TimeLimiter` de `1300ms`) descartan el intento fallido y el reintento obtiene una respuesta válida que queda almacenada en Caffeine. Las peticiones subsiguientes se resuelven en `< 15ms` desde la caché sin golpear al binario.
-- **En el Escenario 2**, al detener el contenedor `clima-legacy`, las primeras llamadas fallan por conexión rechazada/timeout, activan inmediatamente el fallback a `WeatherAPI` (cuyas respuestas de `current.json` y `forecast.json` también se cachean en Caffeine con `sync = true`) y abren el Circuit Breaker al alcanzar el umbral mínimo de 5 llamadas. A partir de ese instante, el resto de la ráfaga ni siquiera intenta conectarse al servicio caído: el Circuit Breaker rechaza en memoria (`CallNotPermittedException`) y `SelectorProveedorClima` responde con `WeatherAPI` marcando `fallbackActivo = true`, manteniendo **0% de errores HTTP 5xx** hacia el usuario final dentro del presupuesto máximo de `2.5 s`.
+| Escenario verificado en `LegacyClimaResilienceStubTest` | Configuración real ejercitada | Comportamiento verificado en suite Maven |
+| :--- | :--- | :--- |
+| **Timeout real y recuperación (`read-timeout`)** | `read-timeout = 350ms`, `max-attempts = 3` | El primer intento colgado corta por `SocketTimeoutException` y el reintento resuelve por `LEGACY` (`< 1250ms`), dejando el CB `CLOSED`. |
+| **Todos los intentos colgados -> Fallback** | `read-timeout = 350ms`, `TimeLimiter = 1300ms`, presupuesto `2500ms` | Tras 2–3 intentos colgados dentro del `TimeLimiter`, activa fallback a `WEATHER_API` debajo del presupuesto total (`< 2500ms`). |
+| **Presupuesto total acotado con ambos stubs colgados** | `legacyClima TL = 1300ms`, `weatherApi TL = 1000ms`, total `2500ms` | `obtenerClima` + `obtenerPronostico` completos terminan en `< 3200ms` (rango `2000–3200ms`), cortando el segundo llamado con el presupuesto restante. |
+| **40% de fallas recuperables por intento** | `sliding-window = 10`, `min-calls = 5`, `threshold = 50%`, CB fuera del Retry | 10 consultas con 7 fallas individuales (5 corruptas + 2 hangs, 17 intentos totales) resuelven 10/10 en `LEGACY` con `0` fallas en el CB (`CLOSED`). |
+| **Errores `401` y `503` sostenido en CB** | `ignore-exceptions: HttpClientErrorException`, `min-calls = 5`, `threshold = 50%` | 7 respuestas `401` no reintentan ni abren el CB; ante `503` sostenido abre exactamente en la llamada 5 (`OPEN`) y corta llamadas posteriores en `< 500ms` totales. |
+| **Carga concurrente con fallas + usuario abusivo** | `usuario = 5 req/s`, `global = 20 req/s`, 16 hilos simultáneos (`10` abusivo + `6` normales) | El usuario abusivo queda limitado (`<= 5` en `LEGACY`, resto a fallback) sin afectar a los usuarios normales (`6/6` en `LEGACY`) y sin cascada de `503`. |
+| **Carga concurrente con legacy caído (18 usuarios)** | 18 hilos en paralelo sobre 6 ubicaciones, WeatherAPI cacheado (`20 req/s`, `sync = true`) | `18/18` respuestas exitosas vía fallback `WEATHER_API`, CB en estado `OPEN`, `0` rechazos de rate limit y `0` errores en WeatherAPI. |
+
+Al ejecutar `scripts/load-test-legacy.ps1` en vivo con Docker Compose (`TotalRequests = 30`, `Concurrency = 5`, sin `-ReuseLocations`), los criterios esperados de aceptación son:
+
+| Indicador observado en la salida del script | Escenario 1 (`LegacyActivo`) | Escenario 2 (`LegacyCaido`) |
+| :--- | :--- | :--- |
+| **`Errores5xx`** | `0` (`200 OK` o degradación controlada / `429` si se excede cuota). | `0` (`100%` absorbido vía fallback a `WeatherAPI` o degradación `200 OK` controlada). |
+| **`DeltaCacheHits` (modo por defecto)** | `0` (todas las ubicaciones son únicas; valida misses reales). | `0` en `LEGACY` (y `0` en `WEATHER_API` si cada actividad usa coordenadas únicas). |
+| **`DeltaCacheHits` (con `-ReuseLocations`)** | `> 0` a partir del 2.º request de cada worker (`25` hits esperados para `30` requests / `5` workers). | Hits sobre `WEATHER_API` para las ubicaciones repetidas tras calentar la caché de fallback. |
+| **`EstadoCircuitBreaker` / `EstadoActual`** | `CLOSED` durante fases `OK` / `NOT READY` (pudiendo pasar a `OPEN` sólo si coincide con minuto `UNRESPONSIVE`). | `OPEN` tras las primeras 5 fallas de la ráfaga; `EstadoActual = CAIDO`. |
+| **`LatenciaMaxMs`** | Acotada por el presupuesto de `clima.operacion.timeout-total-ms` (`2500ms` + overhead HTTP local). | Las primeras llamadas agotan `connect/read-timeout` y las restantes cortan rápido por CB abierto (`< 2500ms` incluso en fallback). |
+
+---
+
+## 8. Despliegue en la nube (Render)
+
+Para desplegar la plataforma en Render sin exponer el binario legacy a Internet ni versionar secretos, el repositorio incluye el Blueprint [`render.yaml`](../render.yaml) y la guía paso a paso [`docs/despliegue-nube.md`](despliegue-nube.md):
+
+- **Aislamiento de red (`Private Service`)**: `tacs-clima-legacy` corre como `type: pserv` en la misma región (`oregon`) que `tacs-backend`, sin dominio `*.onrender.com`. El backend resuelve su dirección interna vía `fromService` (`property: hostport`) y [`LegacyClimaConfig`](../backend/src/main/java/com/tacs/backend/config/LegacyClimaConfig.java) antepone `http://` automáticamente cuando recibe el formato `host:port`.
+- **Inyección de sesión real (`token.json`)**: [`legacy-clima/entrypoint.sh`](../legacy-clima/entrypoint.sh) acepta tanto la variable secreta `LEGACY_CLIMA_TOKEN_JSON` como un Render Secret File montado en `/etc/secrets/token.json`.
+- **Estabilidad del backend en nube**: `render.yaml` define `healthCheckPath: /api/health` (público en `SecurityConfig`), `OTEL_SDK_DISABLED=true` (desactiva el agente OTel cuando no hay Collector desplegado) y `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0` para evitar cortes por memoria en contenedores de 512 MB.
+

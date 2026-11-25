@@ -7,6 +7,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.util.Locale;
 
 /**
  * Configura el {@link RestClient} dedicado al proveedor de clima legacy
@@ -16,6 +17,8 @@ import java.time.Duration;
 @Configuration
 public class LegacyClimaConfig
 {
+  private static final String URL_BASE_POR_DEFECTO = "http://localhost:9977";
+
   @Bean("legacyClimaRestClient")
   public RestClient legacyClimaRestClient(
       RestClient.Builder builder,
@@ -28,8 +31,26 @@ public class LegacyClimaConfig
     requestFactory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
 
     return builder.clone()
-        .baseUrl(baseUrl)
+        .baseUrl(normalizarBaseUrl(baseUrl))
         .requestFactory(requestFactory)
         .build();
+  }
+
+  /**
+   * Normaliza {@code legacy.clima.base-url} para admitir valores {@code host:port}
+   * sin esquema HTTP (como los inyectados por Render Private Services via
+   * {@code fromService.hostport}).
+   */
+  static String normalizarBaseUrl(String baseUrl)
+  {
+    if (baseUrl == null || baseUrl.isBlank())
+      return URL_BASE_POR_DEFECTO;
+
+    String limpia = baseUrl.trim();
+    String minusculas = limpia.toLowerCase(Locale.ROOT);
+    if (minusculas.startsWith("http://") || minusculas.startsWith("https://"))
+      return limpia;
+
+    return "http://" + limpia;
   }
 }

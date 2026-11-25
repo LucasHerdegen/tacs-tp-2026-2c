@@ -122,6 +122,14 @@ cd backend
 ./mvnw test
 ```
 
+## Despliegue en la Nube (Render)
+
+El repositorio incluye el Blueprint [`render.yaml`](render.yaml) y la guía detallada [`docs/despliegue-nube.md`](docs/despliegue-nube.md) para desplegar en Render manteniendo aislado el servicio legacy:
+
+- **`tacs-frontend`**: Static Site (`rootDir: frontend`, rewrite `/* -> /index.html` y `VITE_API_URL` apuntando al backend).
+- **`tacs-backend`**: Web Service Docker con `healthCheckPath: /api/health`, `OTEL_SDK_DISABLED=true`, `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0` y conexión privada a `clima-legacy`.
+- **`tacs-clima-legacy`**: **Private Service (`type: pserv`)** sin URL pública ni acceso desde Internet, conectado únicamente por DNS privado (`fromService.hostport`) en la misma región (`oregon`) y con la sesión real `token.json` cargada vía Render Secret File (`/etc/secrets/token.json`) o variable secreta `LEGACY_CLIMA_TOKEN_JSON` (nunca en Git).
+
 ## Bot de Telegram
 
 Además del frontend web y la API REST, el sistema expone una interfaz completa por Telegram: crear actividades, buscarlas, sumarse/bajarse, votar reprogramaciones y consultar el estado propio, todo con comandos y botones.
