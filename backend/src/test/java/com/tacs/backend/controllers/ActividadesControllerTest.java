@@ -43,6 +43,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -361,5 +362,113 @@ class ActividadesControllerTest
         .andExpect(status().isTooManyRequests())
         .andExpect(header().string("Retry-After", "1"))
         .andExpect(jsonPath("$.detail").value("Limite de solicitudes excedido hacia WeatherAPI"));
+  }
+
+  @Test
+  @DisplayName("POST /api/actividades con coordenadas fuera de rango devuelve 400 Bad Request")
+  void crearActividad_coordenadasFueraDeRango_devuelveBadRequest() throws Exception
+  {
+    String body = """
+        {
+          "titulo": "Partido en Palermo",
+          "descripcion": "Cancha 5",
+          "tipoActividad": "AIRE_LIBRE",
+          "ubicacion": {
+            "ciudad": "Palermo",
+            "latitud": 999,
+            "longitud": 999
+          },
+          "fecha": "%s",
+          "duracionEstimada": 2,
+          "cantidadMinima": 2,
+          "cantidadMaxima": 10
+        }
+        """.formatted(LocalDateTime.now().plusDays(1).toString());
+
+    mockMvc.perform(post("/api/actividades")
+            .header("Authorization", "Bearer " + tokenYo)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errores['ubicacion.latitud']").exists())
+        .andExpect(jsonPath("$.errores['ubicacion.longitud']").exists());
+  }
+
+  @Test
+  @DisplayName("POST /api/actividades con solo latitud sin longitud devuelve 400 Bad Request")
+  void crearActividad_soloLatitudSinLongitud_devuelveBadRequest() throws Exception
+  {
+    String body = """
+        {
+          "titulo": "Partido en Palermo",
+          "descripcion": "Cancha 5",
+          "tipoActividad": "AIRE_LIBRE",
+          "ubicacion": {
+            "ciudad": "Palermo",
+            "latitud": -34.6037
+          },
+          "fecha": "%s",
+          "duracionEstimada": 2,
+          "cantidadMinima": 2,
+          "cantidadMaxima": 10
+        }
+        """.formatted(LocalDateTime.now().plusDays(1).toString());
+
+    mockMvc.perform(post("/api/actividades")
+            .header("Authorization", "Bearer " + tokenYo)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errores['ubicacion.coordenadasCompletas']")
+            .value("Debe enviar latitud y longitud juntas"));
+  }
+
+  @Test
+  @DisplayName("PATCH /api/actividades/{id}/configuracion-clima con dias de reprogramacion en 0 devuelve 400 Bad Request")
+  void actualizarConfiguracionClima_diasReprogramacionCero_devuelveBadRequest() throws Exception
+  {
+    String body = """
+        {
+          "horasAnticipacion": 24,
+          "rangoReprogramacion": {
+            "dias": 0,
+            "horaInicio": 10,
+            "horaFinal": 18
+          }
+        }
+        """;
+
+    mockMvc.perform(patch("/api/actividades/act-1/configuracion-clima")
+            .header("Authorization", "Bearer " + tokenYo)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errores['rangoReprogramacion.dias']")
+            .value("Los días de reprogramación deben ser al menos 1"));
+  }
+
+  @Test
+  @DisplayName("PATCH /api/actividades/{id}/configuracion-clima con reglas climaticas invalidas devuelve 400 Bad Request")
+  void actualizarConfiguracionClima_reglasClimaInvalidas_devuelveBadRequest() throws Exception
+  {
+    String body = """
+        {
+          "reglasClima": {
+            "maxProbabilidadLluvia": 150,
+            "minTemperatura": 40,
+            "maxTemperatura": 10,
+            "maxViento": -5
+          }
+        }
+        """;
+
+    mockMvc.perform(patch("/api/actividades/act-1/configuracion-clima")
+            .header("Authorization", "Bearer " + tokenYo)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errores['reglasClima.maxProbabilidadLluvia']").exists())
+        .andExpect(jsonPath("$.errores['reglasClima.maxViento']").exists())
+        .andExpect(jsonPath("$.errores['reglasClima.rangoTemperaturaValido']").exists());
   }
 }

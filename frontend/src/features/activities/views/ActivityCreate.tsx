@@ -11,6 +11,7 @@ import type { ActividadPost, TipoActividad } from '../types';
 import { ApiError } from '../../../lib/api';
 import { useAuth } from '../../auth/authContext';
 import { activitiesApi } from '../activitiesApi';
+import { TIPO_ACTIVIDAD_LABEL } from '../activityLabels';
 import { formatFechaHora } from '../../../utils/dateTime';
 
 // Fix para los íconos por defecto de Leaflet en React
@@ -24,12 +25,6 @@ L.Icon.Default.mergeOptions({
   iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
-
-const TIPO_ACTIVIDAD_LABEL: Record<TipoActividad, string> = {
-  AIRE_LIBRE: 'Aire libre',
-  TECHADA: 'Techada',
-  MIXTA: 'Mixta',
-};
 
 const LocationMarker: React.FC<{
   position: { lat: number; lng: number } | null;
@@ -197,8 +192,8 @@ export const CreateActivity: React.FC = () => {
       );
       const data = await response.json();
       if (data && data.display_name) {
-        const parts = data.display_name.split(',').map((p: string) => p.trim());
-        const suggested = parts.slice(0, 2).join(', ');
+        const parts = data.display_name.split(',').map((p: string) => p.replace(/\s+/g, ' ').trim());
+        const suggested = parts.slice(0, 2).join(', ').replace(/\s+/g, ' ').trim();
         if (suggested) {
           setFormData(prev => ({
             ...prev,
@@ -218,7 +213,12 @@ export const CreateActivity: React.FC = () => {
   const selectAddress = (item: AddressSuggestion) => {
     const lat = parseFloat(item.lat);
     const lon = parseFloat(item.lon);
-    const cleanName = item.display_name.split(',').slice(0, 2).join(', ').trim();
+    const cleanName = item.display_name
+      .split(',')
+      .slice(0, 2)
+      .map((p) => p.replace(/\s+/g, ' ').trim())
+      .join(', ')
+      .trim();
     const formattedLat = Number(lat.toFixed(6));
     const formattedLng = Number(lon.toFixed(6));
 
@@ -256,10 +256,11 @@ export const CreateActivity: React.FC = () => {
           setSearchResults(data);
         }
       } else {
-        alert('No se encontraron resultados para esa dirección.');
+        setLocatingError('No se encontraron resultados para esa dirección.');
       }
     } catch (err) {
       console.error('Error al buscar dirección:', err);
+      setLocatingError('No pudimos buscar la dirección en este momento.');
     } finally {
       setIsSearching(false);
     }
@@ -297,7 +298,6 @@ export const CreateActivity: React.FC = () => {
         ...prev.ubicacion,
         latitud: null,
         longitud: null,
-        ciudad: ''
       }
     }));
     setSearchQuery('');
@@ -426,7 +426,7 @@ export const CreateActivity: React.FC = () => {
         </Link>
         <h1 className="text-3xl font-bold text-gray-900">Crear Nueva Actividad</h1>
         <p className="text-gray-600 text-sm mt-1">
-          💡 La actividad se creara sin monitoreo de clima activado. Podrás configurarlo más adelante.
+          💡 La actividad se creará sin monitoreo de clima activado. Podrás configurarlo más adelante.
         </p>
       </div>
 
@@ -478,7 +478,7 @@ export const CreateActivity: React.FC = () => {
                   name="tipoActividad"
                   value={formData.tipoActividad}
                   onChange={handleChange}
-                  className={`input-field bg-white ${fieldErrors.tipoActividad ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : ''}`}
+                  className={`input-field bg-white h-[42px] whitespace-nowrap ${fieldErrors.tipoActividad ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : ''}`}
                 >
                   <option value={'AIRE_LIBRE'}>Aire Libre</option>
                   <option value={'TECHADA'}>Techada</option>

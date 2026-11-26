@@ -10,15 +10,9 @@ import { useAuth } from '../../auth/authContext';
 import { votingApi } from '../../voting/votingApi';
 import type { VotacionDto } from '../../voting/types';
 import { activitiesApi } from '../activitiesApi';
-import { ESTADO_BADGE } from '../activityLabels';
+import { ESTADO_BADGE, TIPO_ACTIVIDAD_LABEL } from '../activityLabels';
 import { canManageActivity } from '../activityPermissions';
-import type { Actividad, TipoActividad } from '../types';
-
-const TIPO_ACTIVIDAD_LABEL: Record<TipoActividad, string> = {
-  AIRE_LIBRE: 'Aire libre',
-  TECHADA: 'Techada',
-  MIXTA: 'Mixta',
-};
+import type { Actividad } from '../types';
 
 const ActivityCard: React.FC<{ actividad: Actividad }> = ({ actividad }) => {
   const navigate = useNavigate();

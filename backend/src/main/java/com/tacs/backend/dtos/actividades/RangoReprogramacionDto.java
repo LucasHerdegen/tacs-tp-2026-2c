@@ -4,7 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
 public record RangoReprogramacionDto(
-    @Min(value = 0, message = "Los días de reprogramación no deben ser menores a 0")
+    @Min(value = 1, message = "Los días de reprogramación deben ser al menos 1")
     Integer dias,
 
     @Min(value = 0, message = "La hora de inicio no puede ser menor a 0")

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
 import { Card, CardBody } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -7,6 +7,7 @@ import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useAuth } from '../../auth/authContext';
 import { ApiError } from '../../../lib/api';
 import { activitiesApi } from '../activitiesApi';
+import { ESTADO_BADGE, TIPO_ACTIVIDAD_LABEL } from '../activityLabels';
 import { VotingSection } from '../../voting/components/VotingSection';
 import type { Actividad, PronosticoRespuesta } from '../types';
 import {
@@ -18,6 +19,7 @@ import {
 
 export const ActivityDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
   const actividadId = id ?? '';
   const { user, token } = useAuth();
 
@@ -25,7 +27,18 @@ export const ActivityDetail: React.FC = () => {
   const [pronostico, setPronostico] = useState<PronosticoRespuesta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState<string | null>(() => {
+    const state = location.state as { successMessage?: string } | null;
+    return state?.successMessage ?? null;
+  });
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const state = location.state as { successMessage?: string } | null;
+    if (state?.successMessage) {
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
 
   // Estados para el modal de cancelación, baja y vista de listas
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -221,21 +234,7 @@ export const ActivityDetail: React.FC = () => {
     };
   };
 
-  const getEstadoBadge = (estado: string) => {
-    switch (estado) {
-      case 'CANCELADA':
-        return <Badge variant="error" className="px-3 py-1 font-bold">CANCELADA</Badge>;
-      case 'CONFIRMADA':
-        return <Badge variant="success" className="px-3 py-1 font-bold">CONFIRMADA</Badge>;
-      case 'REPROGRAMADA':
-        return <Badge variant="warning" className="px-3 py-1 font-bold bg-purple-100 text-purple-800 border-purple-200">REPROGRAMADA</Badge>;
-      case 'FINALIZADA':
-        return <Badge variant="neutral" className="px-3 py-1 font-bold bg-gray-100 text-gray-700">FINALIZADA</Badge>;
-      case 'PROPUESTA':
-      default:
-        return <Badge variant="warning" className="px-3 py-1 font-bold">PROPUESTA</Badge>;
-    }
-  };
+  const estadoBadge = activity ? ESTADO_BADGE[activity.estadoActividad] : null;
 
   const getParticipationButtonConfig = () => {
     if (estaCancelada) {
@@ -295,6 +294,26 @@ export const ActivityDetail: React.FC = () => {
           <span>←</span> Volver al listado de actividades
         </Link>
       </div>
+
+      {successMessage && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800 shadow-xs"
+        >
+          <div className="flex items-center gap-2">
+            <span className="text-lg">✅</span>
+            <span>{successMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSuccessMessage(null)}
+            className="text-emerald-700 hover:text-emerald-950 font-bold cursor-pointer text-base"
+            aria-label="Cerrar notificación"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
@@ -372,8 +391,14 @@ export const ActivityDetail: React.FC = () => {
       <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2 flex-wrap">
-            {getEstadoBadge(activity.estadoActividad)}
-            <Badge variant="info" className="px-3 py-1 font-semibold">{activity.tipoActividad}</Badge>
+            {estadoBadge && (
+              <Badge variant={estadoBadge.variant} className="px-3 py-1 font-bold">
+                {estadoBadge.label}
+              </Badge>
+            )}
+            <Badge variant="info" className="px-3 py-1 font-semibold">
+              {TIPO_ACTIVIDAD_LABEL[activity.tipoActividad] ?? activity.tipoActividad}
+            </Badge>
           </div>
 
           {esOrganizador && !esEstadoTerminal && (

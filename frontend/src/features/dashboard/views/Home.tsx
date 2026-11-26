@@ -6,15 +6,9 @@ import { Badge } from '../../../components/ui/Badge';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useAuth } from '../../auth/authContext';
 import { activitiesApi } from '../../activities/activitiesApi';
-import type { Actividad, TipoActividad } from '../../activities/types';
-import { ESTADO_BADGE } from '../../activities/activityLabels';
+import type { Actividad } from '../../activities/types';
+import { ESTADO_BADGE, TIPO_ACTIVIDAD_LABEL } from '../../activities/activityLabels';
 import { formatFechaHora } from '../../../utils/dateTime';
-
-const TIPO_ACTIVIDAD_LABEL: Record<TipoActividad, string> = {
-  AIRE_LIBRE: 'Aire libre',
-  TECHADA: 'Techada',
-  MIXTA: 'Mixta',
-};
 
 export const Home: React.FC = () => {
   useDocumentTitle('Inicio');

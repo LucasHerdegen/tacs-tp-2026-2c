@@ -72,7 +72,9 @@ export const activitiesApi = {
     estado: string | null,
     page: number = 0,
     size: number = 20,
-    token: string
+    token: string,
+    cupoDisponible: boolean | null = null,
+    sort: string | null = null,
   ) {
     const params = new URLSearchParams();
 
@@ -91,7 +93,13 @@ export const activitiesApi = {
     if (estado) {
       params.append('estado', estado);
     }
-    
+    if (cupoDisponible === true) {
+      params.append('cupoDisponible', 'true');
+    }
+    if (sort) {
+      params.append('sort', sort);
+    }
+
     params.append('page', page.toString());
     params.append('size', size.toString());
 

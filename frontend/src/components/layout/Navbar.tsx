@@ -7,6 +7,7 @@ import { NotificationBell } from '../../features/notifications/components/Notifi
 export const Navbar: React.FC = () => {
   const { status, user, logout, cambiarProveedorClima } = useAuth();
   const [cambiandoProveedor, setCambiandoProveedor] = useState(false);
+  const [menuAbierto, setMenuAbierto] = useState(false);
 
   const proveedorActual: TipoProveedorClima = user?.proveedorClima ?? 'WEATHER_API';
 
@@ -22,28 +23,40 @@ export const Navbar: React.FC = () => {
     }
   }
 
+  function handleLogout() {
+    setMenuAbierto(false);
+    logout();
+  }
+
   return (
     <header className="bg-indigo-600 text-white shadow-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16 items-center">
+        <div className="flex justify-between h-16 items-center gap-2">
           <div className="flex-shrink-0 flex items-center">
-            <Link to="/" className="text-xl font-bold tracking-tight">⛅ 404 Sol not found</Link>
+            <Link
+              to="/"
+              onClick={() => setMenuAbierto(false)}
+              className="text-lg sm:text-xl font-bold tracking-tight whitespace-nowrap"
+            >
+              ⛅ 404 Sol not found
+            </Link>
           </div>
-          <nav className="flex items-center gap-2">
-            {status === 'authenticated' && (
-              <>
-                <Link to="/activities" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors">
+
+          {status === 'authenticated' && (
+            <>
+              <nav className="hidden md:flex items-center gap-2">
+                <Link to="/activities" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
                   Buscar Actividades
                 </Link>
-                <Link to="/my-activities" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                <Link to="/my-activities" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
                   Mis Actividades
                 </Link>
                 {user?.rol === 'ADMIN' && (
                   <>
-                    <Link to="/admin/usuarios" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                    <Link to="/admin/usuarios" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
                       Usuarios
                     </Link>
-                    <Link to="/admin/estadisticas" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                    <Link to="/admin/estadisticas" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
                       Estadísticas
                     </Link>
                   </>
@@ -53,7 +66,7 @@ export const Navbar: React.FC = () => {
                   onClick={alternarProveedor}
                   disabled={cambiandoProveedor}
                   title="Cambiar proveedor de clima preferido (WeatherAPI vs Legacy)"
-                  className={`rounded-full px-3 py-1 text-xs font-semibold border transition-colors cursor-pointer ${
+                  className={`rounded-full px-3 py-1 text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                     proveedorActual === 'LEGACY'
                       ? 'bg-amber-400 text-amber-950 border-amber-300 hover:bg-amber-300'
                       : 'bg-indigo-700 text-indigo-100 border-indigo-400 hover:bg-indigo-500'
@@ -66,7 +79,7 @@ export const Navbar: React.FC = () => {
                       : '☀️ Clima: WeatherAPI'}
                 </button>
                 <NotificationBell />
-                <span className="hidden border-l border-indigo-400 pl-4 text-sm sm:inline">
+                <span className="hidden border-l border-indigo-400 pl-4 text-sm lg:inline whitespace-nowrap">
                   {user?.username}
                   {user?.rol === 'ADMIN' && (
                     <span className="ml-2 rounded-full bg-indigo-200 px-2 py-0.5 text-xs font-semibold text-indigo-900">
@@ -75,27 +88,117 @@ export const Navbar: React.FC = () => {
                   )}
                 </span>
                 <button
-                  className="rounded-md border border-indigo-300 px-3 py-2 text-sm font-medium transition-colors hover:bg-indigo-500"
-                  onClick={logout}
+                  className="rounded-md border border-indigo-300 px-3 py-2 text-sm font-medium transition-colors hover:bg-indigo-500 cursor-pointer whitespace-nowrap"
+                  onClick={handleLogout}
                   type="button"
                 >
                   Salir
                 </button>
-              </>
-            )}
+              </nav>
 
-            {status === 'anonymous' && (
-              <>
-                <Link className="rounded-md px-3 py-2 text-sm font-medium hover:bg-indigo-500" to="/login">
-                  Ingresar
-                </Link>
-                <Link className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50" to="/register">
-                  Crear cuenta
-                </Link>
-              </>
-            )}
-          </nav>
+              <div className="flex items-center gap-1 md:hidden">
+                <NotificationBell />
+                <button
+                  type="button"
+                  onClick={() => setMenuAbierto((prev) => !prev)}
+                  className="rounded-md p-2 text-white hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-white cursor-pointer"
+                  aria-label={menuAbierto ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
+                  aria-expanded={menuAbierto}
+                >
+                  {menuAbierto ? '✕' : '☰'}
+                </button>
+              </div>
+            </>
+          )}
+
+          {status === 'anonymous' && (
+            <nav className="flex items-center gap-1.5 sm:gap-2">
+              <Link className="rounded-md px-2.5 py-1.5 sm:px-3 sm:py-2 text-sm font-medium hover:bg-indigo-500 whitespace-nowrap" to="/login">
+                Ingresar
+              </Link>
+              <Link className="rounded-md bg-white px-2.5 py-1.5 sm:px-3 sm:py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 whitespace-nowrap" to="/register">
+                Crear cuenta
+              </Link>
+            </nav>
+          )}
         </div>
+
+        {status === 'authenticated' && menuAbierto && (
+          <nav className="md:hidden border-t border-indigo-500 py-3 space-y-2" aria-label="Menú móvil">
+            <div className="flex flex-col space-y-1">
+              <Link
+                to="/activities"
+                onClick={() => setMenuAbierto(false)}
+                className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors"
+              >
+                Buscar Actividades
+              </Link>
+              <Link
+                to="/my-activities"
+                onClick={() => setMenuAbierto(false)}
+                className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors"
+              >
+                Mis Actividades
+              </Link>
+              {user?.rol === 'ADMIN' && (
+                <>
+                  <Link
+                    to="/admin/usuarios"
+                    onClick={() => setMenuAbierto(false)}
+                    className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors"
+                  >
+                    Usuarios
+                  </Link>
+                  <Link
+                    to="/admin/estadisticas"
+                    onClick={() => setMenuAbierto(false)}
+                    className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors"
+                  >
+                    Estadísticas
+                  </Link>
+                </>
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-indigo-500 flex flex-wrap items-center justify-between gap-2 px-3">
+              <button
+                type="button"
+                onClick={alternarProveedor}
+                disabled={cambiandoProveedor}
+                title="Cambiar proveedor de clima preferido (WeatherAPI vs Legacy)"
+                className={`rounded-full px-3 py-1 text-xs font-semibold border transition-colors cursor-pointer ${
+                  proveedorActual === 'LEGACY'
+                    ? 'bg-amber-400 text-amber-950 border-amber-300 hover:bg-amber-300'
+                    : 'bg-indigo-700 text-indigo-100 border-indigo-400 hover:bg-indigo-500'
+                }`}
+              >
+                {cambiandoProveedor
+                  ? 'Cambiando…'
+                  : proveedorActual === 'LEGACY'
+                    ? '🌩️ Clima: Legacy'
+                    : '☀️ Clima: WeatherAPI'}
+              </button>
+
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-medium text-indigo-100">
+                  {user?.username}
+                  {user?.rol === 'ADMIN' && (
+                    <span className="ml-2 rounded-full bg-indigo-200 px-2 py-0.5 text-xs font-semibold text-indigo-900">
+                      Admin
+                    </span>
+                  )}
+                </span>
+                <button
+                  className="rounded-md border border-indigo-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-indigo-500 cursor-pointer"
+                  onClick={handleLogout}
+                  type="button"
+                >
+                  Salir
+                </button>
+              </div>
+            </div>
+          </nav>
+        )}
       </div>
     </header>
   );

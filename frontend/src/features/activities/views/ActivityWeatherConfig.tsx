@@ -7,6 +7,7 @@ import type { ConfigurarCondiciones, TipoActividad } from '../types';
 import { ApiError } from '../../../lib/api';
 import { useAuth } from '../../auth/authContext';
 import { activitiesApi } from '../activitiesApi';
+import { canManageActivity } from '../activityPermissions';
 
 interface WeatherPreset {
   nombre: string;
@@ -90,9 +91,10 @@ export const WeatherConfig: React.FC = () => {
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [sinPermiso, setSinPermiso] = useState<boolean>(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const { token } = useAuth();
+  const { token, user } = useAuth();
 
   useEffect(() => {
     const cargarConfiguracion = async () => {
@@ -109,6 +111,11 @@ export const WeatherConfig: React.FC = () => {
             type: 'error',
             text: 'No se encontró la actividad.'
           });
+          return;
+        }
+
+        if (!canManageActivity(actividad, user)) {
+          setSinPermiso(true);
           return;
         }
 
@@ -169,7 +176,7 @@ export const WeatherConfig: React.FC = () => {
     };
 
     cargarConfiguracion();
-  }, [id, token]);
+  }, [id, token, user]);
 
   const clearFieldError = (name: string) => {
     setFieldErrors(prev => {
@@ -361,14 +368,11 @@ export const WeatherConfig: React.FC = () => {
       await activitiesApi.configurarClima(id!, payload, token);
 
       setShowConfirmModal(false);
-      setMessage({
-        type: 'success',
-        text: '¡Configuración de clima guardada exitosamente!'
+      navigate(`/activities/${id}`, {
+        state: {
+          successMessage: '¡Configuración de clima guardada exitosamente!',
+        },
       });
-
-      setTimeout(() => {
-        navigate(`/activities/${id}`);
-      }, 1500);
 
     } catch (err) {
       setShowConfirmModal(false);
@@ -416,6 +420,42 @@ export const WeatherConfig: React.FC = () => {
             <p className="text-sm text-gray-600">
               Cargando configuración...
             </p>
+          </CardBody>
+        </Card>
+      </div>
+    );
+  }
+
+  if (sinPermiso) {
+    return (
+      <div className="max-w-3xl mx-auto space-y-6">
+        <div>
+          <Link
+            to={`/activities/${id}`}
+            className="text-sm font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 mb-2"
+          >
+            ← Volver al detalle
+          </Link>
+
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            ⛅ Configurar Monitoreo de Clima
+          </h1>
+        </div>
+
+        <Card>
+          <CardBody className="space-y-4">
+            <div
+              role="alert"
+              className="p-4 bg-red-50 border border-red-200 text-red-800 rounded-xl text-sm font-medium flex items-center gap-2"
+            >
+              <span>🚫</span>
+              <span>Solo el organizador puede configurar el monitoreo climático de esta actividad.</span>
+            </div>
+            <Link to={`/activities/${id}`}>
+              <Button variant="secondary" type="button">
+                Volver al detalle
+              </Button>
+            </Link>
           </CardBody>
         </Card>
       </div>

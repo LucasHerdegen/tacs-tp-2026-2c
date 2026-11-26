@@ -20,6 +20,23 @@ const NOMBRE_TRACER = 'com.tacs.frontend.busqueda-actividades';
 
 let inicializado = false;
 
+function debeHabilitarTelemetria(): boolean {
+  const flag = import.meta.env.VITE_OTEL_ENABLED;
+  if (flag === 'false') {
+    return false;
+  }
+  if (flag === 'true' || Boolean(import.meta.env.VITE_OTEL_EXPORTER_URL)) {
+    return true;
+  }
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  return (
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1'
+  );
+}
+
 export interface ContextoBusquedaFrontend {
   tipo: string;
   estado: string;
@@ -30,11 +47,11 @@ export interface ContextoBusquedaFrontend {
 }
 
 /**
- * Inicializa OpenTelemetry Browser únicamente para propagar traceparent y registrar
- * spans vinculados al flujo de búsqueda de actividades (GET /api/actividades).
+ * Inicializa OpenTelemetry Browser únicamente cuando está habilitado (por defecto
+ * en entornos locales) para propagar traceparent y registrar spans de búsqueda.
  */
 export function initTelemetry(): void {
-  if (inicializado) {
+  if (inicializado || !debeHabilitarTelemetria()) {
     return;
   }
   inicializado = true;
