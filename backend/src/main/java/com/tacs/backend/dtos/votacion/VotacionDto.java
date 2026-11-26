@@ -13,6 +13,21 @@ public record VotacionDto(String id,
                           List<AlternativaDto> alternativasDtos,
                           int quorumMinimo,
                           boolean abierta,
-                          AlternativaDto alternativaGanadora)
+                          AlternativaDto alternativaGanadora,
+                          Integer alternativaVotadaPorUsuario)
 {
+  public VotacionDto(
+      String id,
+      LocalDateTime fechaApertura,
+      LocalDateTime fechaLimite,
+      LocalDateTime fechaCierre,
+      ActividadResumenDto actividad,
+      List<AlternativaDto> alternativasDtos,
+      int quorumMinimo,
+      boolean abierta,
+      AlternativaDto alternativaGanadora)
+  {
+    this(id, fechaApertura, fechaLimite, fechaCierre, actividad, alternativasDtos, quorumMinimo, abierta,
+        alternativaGanadora, null);
+  }
 }

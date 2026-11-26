@@ -448,7 +448,7 @@ public class ActividadesServiceImplem implements ActividadesService
 
     if (nuevoEstado == TipoEstadoActividad.CANCELADA)
     {
-      cancelarActividad(actividad, "cancelada por el organizador", null);
+      cancelarActividad(actividad, "Cancelada por el organizador", null);
       return;
     }
 

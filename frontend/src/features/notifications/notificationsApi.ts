@@ -24,6 +24,14 @@ export const notificationsApi = {
     return apiRequest<void>(`/api/notificaciones/${id}/leida`, { method: 'PATCH', token });
   },
 
+  marcarComoLeidas(ids: string[], token: string) {
+    return apiRequest<void>('/api/notificaciones/me/leidas', {
+      method: 'PATCH',
+      token,
+      body: JSON.stringify({ ids }),
+    });
+  },
+
   marcarTodasComoLeidas(token: string) {
     return apiRequest<void>('/api/notificaciones/me/leidas', { method: 'PATCH', token });
   },

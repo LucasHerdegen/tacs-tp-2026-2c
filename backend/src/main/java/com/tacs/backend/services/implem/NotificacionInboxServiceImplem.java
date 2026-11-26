@@ -83,6 +83,21 @@ public class NotificacionInboxServiceImplem implements NotificacionInboxService
   }
 
   @Override
+  public void marcarComoLeidas(String usuarioId, Collection<String> ids)
+  {
+    if (ids == null || ids.isEmpty())
+      return;
+
+    List<Notificacion> pendientes = notificacionRepository.findNoLeidasByUsuarioYIds(usuarioId, ids);
+    LocalDateTime ahora = LocalDateTime.now();
+    pendientes.forEach(n -> {
+      n.setLeida(true);
+      n.setFechaLectura(ahora);
+    });
+    notificacionRepository.saveAll(pendientes);
+  }
+
+  @Override
   public void marcarTodasComoLeidas(String usuarioId)
   {
     List<Notificacion> pendientes = notificacionRepository.findNoLeidasByUsuario(usuarioId);

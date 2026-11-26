@@ -57,60 +57,60 @@ export const ActivityDetail: React.FC = () => {
   const estaCancelada = isActivityCanceled(activity);
   const esEstadoTerminal = isActivityTerminal(activity);
 
-  const obtenerDetalle = useCallback(async () => {
-    if (!actividadId) return;
-    if (!token || !user) return;
-
-    const actividadEncontrada = await activitiesApi.obtener(actividadId, token);
-    let pronosticoEncontrado: PronosticoRespuesta | null = null;
-
-    const yaParticipa = actividadEncontrada?.participantes.some((p) => p.id === user.id);
-    const esOrg = actividadEncontrada?.organizador?.id === user.id;
-    if (actividadEncontrada && (yaParticipa || esOrg) && actividadEncontrada.estadoActividad !== 'CANCELADA') {
-      try {
-        pronosticoEncontrado = await activitiesApi.clima(actividadId, token);
-      } catch (error) {
-        console.error('Error al obtener el pronóstico del clima:', error);
-      }
+  const cargarClimaSiAplica = useCallback(async (actividadEncontrada: Actividad | null, isActive: () => boolean) => {
+    if (!token || !user || !actividadEncontrada) {
+      if (isActive()) setPronostico(null);
+      return;
     }
+    const yaParticipa = actividadEncontrada.participantes.some((p) => p.id === user.id);
+    const esOrg = actividadEncontrada.organizador?.id === user.id;
 
-    return { actividadEncontrada, pronosticoEncontrado };
+    if ((yaParticipa || esOrg) && actividadEncontrada.estadoActividad !== 'CANCELADA') {
+      try {
+        const pronosticoEncontrado = await activitiesApi.clima(actividadId, token);
+        if (isActive()) setPronostico(pronosticoEncontrado);
+      } catch (err) {
+        console.error('Error al obtener el pronóstico del clima:', err);
+      }
+    } else if (isActive()) {
+      setPronostico(null);
+    }
   }, [actividadId, token, user]);
 
   const cargarTodo = useCallback(async () => {
+    if (!actividadId || !token || !user) return;
     try {
-      const detalle = await obtenerDetalle();
-      if (!detalle) return;
-      setActivity(detalle.actividadEncontrada);
-      setPronostico(detalle.pronosticoEncontrado);
+      const actividadEncontrada = await activitiesApi.obtener(actividadId, token);
+      setActivity(actividadEncontrada);
+      setLoading(false);
+      void cargarClimaSiAplica(actividadEncontrada, () => true);
     } catch (requestError) {
       setError(requestError instanceof ApiError ? requestError.message : 'No pudimos cargar la actividad.');
-    } finally {
       setLoading(false);
     }
-  }, [obtenerDetalle]);
+  }, [actividadId, cargarClimaSiAplica, token, user]);
 
   useEffect(() => {
     let active = true;
+    if (!actividadId || !token || !user) return;
 
-    obtenerDetalle()
-      .then((detalle) => {
-        if (!active || !detalle) return;
-        setActivity(detalle.actividadEncontrada);
-        setPronostico(detalle.pronosticoEncontrado);
+    activitiesApi.obtener(actividadId, token)
+      .then((actividadEncontrada) => {
+        if (!active) return;
+        setActivity(actividadEncontrada);
+        setLoading(false);
+        void cargarClimaSiAplica(actividadEncontrada, () => active);
       })
       .catch((requestError) => {
         if (!active) return;
         setError(requestError instanceof ApiError ? requestError.message : 'No pudimos cargar la actividad.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        setLoading(false);
       });
 
     return () => {
       active = false;
     };
-  }, [obtenerDetalle]);
+  }, [actividadId, cargarClimaSiAplica, token, user]);
 
   async function handleJoin() {
     if (!token || !user || !activity || esEstadoTerminal) return;
@@ -771,6 +771,8 @@ export const ActivityDetail: React.FC = () => {
             <VotingSection
               actividadId={activity.id}
               organizadorId={activity.organizador.id}
+              minimoParticipantes={activity.minimoParticipantes}
+              maximoParticipantes={activity.maximoParticipantes}
               permiteAbrirVotacion={!esEstadoTerminal}
               onActivityChanged={cargarTodo}
             />

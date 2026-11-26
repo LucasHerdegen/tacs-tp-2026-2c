@@ -8,13 +8,21 @@ import type { VotacionDto } from '../types';
 
 interface VotingCreateFormProps {
   actividadId: string;
+  minimoParticipantes?: number;
+  maximoParticipantes?: number;
   onCreated: (votacion: VotacionDto) => void;
   onCancel: () => void;
 }
 
-export const VotingCreateForm: React.FC<VotingCreateFormProps> = ({ actividadId, onCreated, onCancel }) => {
+export const VotingCreateForm: React.FC<VotingCreateFormProps> = ({
+  actividadId,
+  minimoParticipantes,
+  maximoParticipantes,
+  onCreated,
+  onCancel,
+}) => {
   const { token } = useAuth();
-  const [quorumMinimo, setQuorumMinimo] = useState(2);
+  const [quorumMinimo, setQuorumMinimo] = useState(() => String(minimoParticipantes ?? 2));
   const [fechaLimite, setFechaLimite] = useState('');
   const [fechasAlternativas, setFechasAlternativas] = useState<string[]>(['']);
   const [error, setError] = useState('');
@@ -36,9 +44,31 @@ export const VotingCreateForm: React.FC<VotingCreateFormProps> = ({ actividadId,
     event.preventDefault();
     if (!token) return;
 
+    const quorum = Number(quorumMinimo);
+    if (!quorumMinimo.trim() || !Number.isInteger(quorum) || quorum < 1) {
+      setError('Ingresá un quórum mínimo entero mayor o igual a 1.');
+      return;
+    }
+
+    if (minimoParticipantes !== undefined && quorum < minimoParticipantes) {
+      setError(`El quórum mínimo no puede ser menor a la cantidad mínima de participantes (${minimoParticipantes}).`);
+      return;
+    }
+
+    if (maximoParticipantes !== undefined && quorum > maximoParticipantes) {
+      setError(`El quórum mínimo no puede superar la cantidad máxima de participantes (${maximoParticipantes}).`);
+      return;
+    }
+
     const alternativas = fechasAlternativas.filter(Boolean).map((fecha) => ({ fecha }));
     if (alternativas.length === 0) {
       setError('Proponé al menos una alternativa de fecha.');
+      return;
+    }
+
+    const fechasNormalizadas = new Set(alternativas.map((alt) => alt.fecha.slice(0, 16)));
+    if (fechasNormalizadas.size !== alternativas.length) {
+      setError('No podés proponer alternativas con fecha y hora duplicadas.');
       return;
     }
 
@@ -47,7 +77,7 @@ export const VotingCreateForm: React.FC<VotingCreateFormProps> = ({ actividadId,
     try {
       const creada = await votingApi.crear(
         actividadId,
-        { quorumMinimo, fechaLimite, alternativas },
+        { quorumMinimo: quorum, fechaLimite, alternativas },
         token,
       );
       onCreated(creada);
@@ -75,9 +105,10 @@ export const VotingCreateForm: React.FC<VotingCreateFormProps> = ({ actividadId,
             <input
               type="number"
               min={1}
+              max={maximoParticipantes}
               className="input-field"
               value={quorumMinimo}
-              onChange={(e) => setQuorumMinimo(Number(e.target.value))}
+              onChange={(e) => setQuorumMinimo(e.target.value)}
               required
             />
           </div>

@@ -110,7 +110,7 @@ class VotacionesServiceImplemTest
 
     when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
     when(votacionesRepository.cerrarSiAbierta(votacion)).thenReturn(Optional.of(votacion));
-    when(votacionMapper.votacionToVotacionDto(votacion)).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(votacion, "1")).thenReturn(mock(VotacionDto.class));
 
     inicializarService();
     service.resolverVotacion("10", "1");
@@ -138,7 +138,7 @@ class VotacionesServiceImplemTest
 
     when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
     when(votacionesRepository.cerrarSiAbierta(votacion)).thenReturn(Optional.of(votacion));
-    when(votacionMapper.votacionToVotacionDto(votacion)).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(votacion, "1")).thenReturn(mock(VotacionDto.class));
 
     inicializarService();
     service.resolverVotacion("10", "1");
@@ -198,7 +198,7 @@ class VotacionesServiceImplemTest
     when(actividadesRepository.save(any(Actividad.class)))
         .thenThrow(new OptimisticLockingFailureException("Colision con alta concurrente"))
         .thenAnswer(inv -> inv.getArgument(0));
-    when(votacionMapper.votacionToVotacionDto(votacion)).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(votacion, "1")).thenReturn(mock(VotacionDto.class));
 
     inicializarService();
     service.resolverVotacion("10", "1");
@@ -241,7 +241,7 @@ class VotacionesServiceImplemTest
 
     when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
     when(votacionesRepository.cerrarSiAbierta(votacion)).thenReturn(Optional.of(votacion));
-    when(votacionMapper.votacionToVotacionDto(votacion)).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(votacion, "1")).thenReturn(mock(VotacionDto.class));
 
     inicializarService();
     service.resolverVotacion("10", "1");
@@ -491,6 +491,46 @@ class VotacionesServiceImplemTest
   }
 
   @Test
+  void crearVotacionConQuorumMayorAlMaximoDeParticipantesLanzaExcepcion()
+  {
+    Actividad actividad = crearActividad(null); // maximoParticipantes = 10
+    actividad.setId("60");
+
+    VotacionPostDto dto = new VotacionPostDto(11, LocalDateTime.now().plusDays(1),
+        List.of(new AlternativaPostDto(LocalDateTime.now().plusDays(2))));
+
+    when(actividadesRepository.findById("60")).thenReturn(Optional.of(actividad));
+
+    inicializarService();
+
+    assertThatThrownBy(() -> service.crearVotacion("60", dto, "1"))
+        .isInstanceOf(QuorumInvalidoException.class);
+
+    verify(votacionesRepository, never()).save(any());
+  }
+
+  @Test
+  void crearVotacionConAlternativasDuplicadasLanzaExcepcion()
+  {
+    Actividad actividad = crearActividad(null);
+    actividad.setId("60");
+    LocalDateTime fechaRepetida = LocalDateTime.now().plusDays(2).withHour(14).withMinute(0).withSecond(0).withNano(0);
+
+    VotacionPostDto dto = new VotacionPostDto(2, LocalDateTime.now(),
+        List.of(new AlternativaPostDto(fechaRepetida), new AlternativaPostDto(fechaRepetida.plusSeconds(20))));
+
+    when(actividadesRepository.findById("60")).thenReturn(Optional.of(actividad));
+
+    inicializarService();
+
+    assertThatThrownBy(() -> service.crearVotacion("60", dto, "1"))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("duplicadas");
+
+    verify(votacionesRepository, never()).save(any());
+  }
+
+  @Test
   void crearVotacionConQuorumIgualAlMinimoDeParticipantesEsValida()
   {
     Actividad actividad = crearActividad(null); // minimoParticipantes = 2
@@ -504,7 +544,7 @@ class VotacionesServiceImplemTest
     when(votacionesRepository.findByAbiertaTrueAndActividadId("61")).thenReturn(Optional.empty());
     when(proveedorClima.obtenerPronostico(UBICACION, fechaAlternativa)).thenReturn(new Clima(5, 22, 10));
     when(votacionesRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-    when(votacionMapper.votacionToVotacionDto(any())).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(any(), eq("1"))).thenReturn(mock(VotacionDto.class));
 
     inicializarService();
     service.crearVotacion("61", dto, "1"); // no debe lanzar QuorumInvalidoException
@@ -528,7 +568,7 @@ class VotacionesServiceImplemTest
     when(votacionesRepository.findByAbiertaTrueAndActividadId("61")).thenReturn(Optional.empty());
     when(proveedorClima.obtenerPronostico(UBICACION, fechaAlternativa)).thenReturn(new Clima(5, 22, 10));
     when(votacionesRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-    when(votacionMapper.votacionToVotacionDto(any())).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(any(), eq("1"))).thenReturn(mock(VotacionDto.class));
 
     inicializarService();
     service.crearVotacion("61", dto, "1");
@@ -553,7 +593,7 @@ class VotacionesServiceImplemTest
     when(proveedorClima.obtenerPronostico(UBICACION, fechaAlternativa))
         .thenThrow(new ProveedorClimaIndisponibleException("Sin datos de forecast (fuera de la cobertura traida)"));
     when(votacionesRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-    when(votacionMapper.votacionToVotacionDto(any())).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(any(), eq("1"))).thenReturn(mock(VotacionDto.class));
 
     inicializarService();
     service.crearVotacion("61", dto, "1"); // no debe lanzar ProveedorClimaIndisponibleException
@@ -624,7 +664,7 @@ class VotacionesServiceImplemTest
     when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
     when(usuarioRepository.findById("1")).thenReturn(Optional.of(participante));
     when(votacionesRepository.save(votacion)).thenReturn(votacion);
-    when(votacionMapper.votacionToVotacionDto(votacion)).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(votacion, "1")).thenReturn(mock(VotacionDto.class));
 
     inicializarService();
     service.votar("10", "1", 1);
@@ -722,7 +762,7 @@ class VotacionesServiceImplemTest
     when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
     when(usuarioRepository.findById("1")).thenReturn(Optional.of(participante));
     when(votacionesRepository.save(votacion)).thenReturn(votacion);
-    when(votacionMapper.votacionToVotacionDto(votacion)).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(votacion, "1")).thenReturn(mock(VotacionDto.class));
 
     inicializarService();
     service.votar("10", "1", 1); // vota sabado
@@ -798,14 +838,45 @@ class VotacionesServiceImplemTest
   }
 
   @Test
+  void agregarAlternativaConFechaDuplicadaLanzaExcepcion()
+  {
+    LocalDateTime fechaExistente = LocalDateTime.now().plusDays(1).withHour(16).withMinute(30);
+    Alternativa alternativa = crearAlternativa("1", 1, fechaExistente);
+    Votacion votacion = crearVotacion(crearActividad(null), 2, List.of(alternativa));
+
+    when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
+
+    inicializarService();
+
+    assertThatThrownBy(() -> service.agregarAlternativa("10", new AlternativaPostDto(fechaExistente), "1"))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("misma fecha y hora");
+
+    verify(votacionesRepository, never()).save(any());
+  }
+
+  @Test
   void obtenerVotacionInexistenteLanzaExcepcion()
   {
     when(votacionesRepository.findById("404")).thenReturn(Optional.empty());
 
     inicializarService();
 
-    assertThatThrownBy(() -> service.obtenerVotacion("404"))
+    assertThatThrownBy(() -> service.obtenerVotacion("404", "1"))
         .isInstanceOf(VotacionNotFoundException.class);
+  }
+
+  @Test
+  void obtenerVotacionPorUsuarioAjenoLanzaNoParticipanteException()
+  {
+    Votacion votacion = crearVotacion(crearActividad(null), 2, List.of());
+
+    when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
+
+    inicializarService();
+
+    assertThatThrownBy(() -> service.obtenerVotacion("10", "ajeno-99"))
+        .isInstanceOf(NoParticipanteException.class);
   }
 
   @Test
@@ -815,10 +886,10 @@ class VotacionesServiceImplemTest
     VotacionDto dtoEsperado = mock(VotacionDto.class);
 
     when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
-    when(votacionMapper.votacionToVotacionDto(votacion)).thenReturn(dtoEsperado);
+    when(votacionMapper.votacionToVotacionDto(votacion, "1")).thenReturn(dtoEsperado);
 
     inicializarService();
-    VotacionDto resultado = service.obtenerVotacion("10");
+    VotacionDto resultado = service.obtenerVotacion("10", "1");
 
     assertThat(resultado).isEqualTo(dtoEsperado);
   }
@@ -870,8 +941,8 @@ class VotacionesServiceImplemTest
 
     when(usuarioRepository.existsById("1")).thenReturn(true);
     when(votacionesRepository.findByAbiertaYUsuarioInvolucrado(true, "1")).thenReturn(List.of(organizada, participada));
-    when(votacionMapper.votacionToVotacionDto(organizada)).thenReturn(mock(VotacionDto.class));
-    when(votacionMapper.votacionToVotacionDto(participada)).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(organizada, "1")).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(participada, "1")).thenReturn(mock(VotacionDto.class));
 
     inicializarService();
     List<VotacionDto> resultado = service.votaciones("1", true);

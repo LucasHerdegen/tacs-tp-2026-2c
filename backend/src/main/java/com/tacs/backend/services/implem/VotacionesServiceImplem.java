@@ -40,16 +40,19 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 class VotacionesServiceImplem implements VotacionesService
 {
   private static final int GRANULARIDAD_BUSQUEDA_HORAS = 2;
-  private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd:MM:yyyy HH:mm");
+  private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
   private final VotacionesRepository votacionesRepository;
   private final ActividadesRepository actividadesRepository;
@@ -67,7 +70,7 @@ class VotacionesServiceImplem implements VotacionesService
     validarExistenciaUsuario(usuarioId);
 
     return votacionesRepository.findByAbiertaYUsuarioInvolucrado(abierta, usuarioId).stream()
-        .map(votacionMapper::votacionToVotacionDto)
+        .map(votacion -> votacionMapper.votacionToVotacionDto(votacion, usuarioId))
         .toList();
   }
 
@@ -87,13 +90,18 @@ class VotacionesServiceImplem implements VotacionesService
 
     int numero = 1;
     List<Alternativa> alternativas = new ArrayList<>();
+    Set<LocalDateTime> fechasVistas = new HashSet<>();
 
     for (AlternativaPostDto altDto : votacionPostDto.alternativas())
+    {
+      if (!fechasVistas.add(normalizarFechaAlternativa(altDto.fecha())))
+        throw new IllegalArgumentException("No se pueden proponer alternativas con fecha y hora duplicadas");
       alternativas.add(crearAlternativa(altDto, numero++, actividad));
+    }
 
     Votacion votacion = abrirVotacion(actividad, votacionPostDto.quorumMinimo(), votacionPostDto.fechaLimite(),
         alternativas);
-    return votacionMapper.votacionToVotacionDto(votacion);
+    return votacionMapper.votacionToVotacionDto(votacion, usuarioId);
   }
 
   @Override
@@ -111,7 +119,7 @@ class VotacionesServiceImplem implements VotacionesService
       if (resultado.climaIndisponible())
         return Optional.empty();
 
-      actividadesService.cancelarActividad(actividad, "no se encuentran fechas alternaticas con buen pronostico", null);
+      actividadesService.cancelarActividad(actividad, "No se encontraron fechas alternativas con buen pronóstico", null);
       return Optional.empty();
     }
 
@@ -121,9 +129,11 @@ class VotacionesServiceImplem implements VotacionesService
   }
 
   @Override
-  public VotacionDto obtenerVotacion(String votacionId)
+  public VotacionDto obtenerVotacion(String votacionId, String usuarioId)
   {
-    return votacionMapper.votacionToVotacionDto(buscarVotacion(votacionId));
+    Votacion votacion = buscarVotacion(votacionId);
+    validarParticipanteOOrganizador(votacion.getActividad(), usuarioId);
+    return votacionMapper.votacionToVotacionDto(votacion, usuarioId);
   }
 
   @Override
@@ -132,6 +142,12 @@ class VotacionesServiceImplem implements VotacionesService
     Votacion votacion = buscarVotacion(votacionId);
     validarOrganizador(votacion.getActividad(), usuarioId);
     validarVotacionAbierta(votacion);
+
+    LocalDateTime fechaNuevaNormalizada = normalizarFechaAlternativa(alternativaPostDto.fecha());
+    boolean yaExisteFecha = votacion.getAlternativas().stream()
+        .anyMatch(a -> normalizarFechaAlternativa(a.getFecha()).equals(fechaNuevaNormalizada));
+    if (yaExisteFecha)
+      throw new IllegalArgumentException("Ya existe una alternativa propuesta para esa misma fecha y hora");
 
     int siguienteNumero = votacion.getAlternativas().stream()
         .mapToInt(Alternativa::getNumeroAlternativa)
@@ -142,7 +158,7 @@ class VotacionesServiceImplem implements VotacionesService
     votacion.agregarAlternativa(alternativa);
     votacion = votacionesRepository.save(votacion);
 
-    return votacionMapper.votacionToVotacionDto(votacion);
+    return votacionMapper.votacionToVotacionDto(votacion, usuarioId);
   }
 
   @Override
@@ -191,7 +207,7 @@ class VotacionesServiceImplem implements VotacionesService
       votacion.registrarVoto(voto);
       votacion = votacionesRepository.save(votacion);
 
-      return votacionMapper.votacionToVotacionDto(votacion);
+      return votacionMapper.votacionToVotacionDto(votacion, usuarioId);
     });
   }
 
@@ -211,16 +227,16 @@ class VotacionesServiceImplem implements VotacionesService
   {
     Votacion votacion = buscarVotacion(votacionId);
     validarOrganizador(votacion.getActividad(), usuarioId);
-    return resolverVotacionInterno(votacion);
+    return resolverVotacionInterno(votacion, usuarioId);
   }
 
   @Override
   public VotacionDto resolverVotacion(String votacionId)
   {
-    return resolverVotacionInterno(buscarVotacion(votacionId));
+    return resolverVotacionInterno(buscarVotacion(votacionId), null);
   }
 
-  private VotacionDto resolverVotacionInterno(Votacion votacion)
+  private VotacionDto resolverVotacionInterno(Votacion votacion, String usuarioId)
   {
     validarVotacionAbierta(votacion);
 
@@ -258,9 +274,11 @@ class VotacionesServiceImplem implements VotacionesService
       notificarReprogramacion(actividadReprogramada, fechaAnterior, votacion.getId());
     }
     else
-      actividadesService.cancelarActividad(actividad, "No me alcanzo el quorum minimo de votos", votacion.getId());
+      actividadesService.cancelarActividad(actividad, "No se alcanzó el quórum mínimo de votos", votacion.getId());
 
-    return votacionMapper.votacionToVotacionDto(votacionCerrada);
+    return usuarioId != null
+        ? votacionMapper.votacionToVotacionDto(votacionCerrada, usuarioId)
+        : votacionMapper.votacionToVotacionDto(votacionCerrada);
   }
 
   @Override
@@ -275,6 +293,22 @@ class VotacionesServiceImplem implements VotacionesService
   {
     if (!actividad.getOrganizador().getId().equals(usuarioId))
       throw new AccesoDenegadoException("Solo el organizador puede realizar esta acción");
+  }
+
+  private void validarParticipanteOOrganizador(Actividad actividad, String usuarioId)
+  {
+    boolean esOrganizador = actividad.getOrganizador() != null
+        && usuarioId.equals(actividad.getOrganizador().getId());
+    boolean esParticipante = actividad.getParticipantes() != null
+        && actividad.getParticipantes().stream().anyMatch(u -> usuarioId.equals(u.getId()));
+
+    if (!esOrganizador && !esParticipante)
+      throw new NoParticipanteException("Debes ser participante u organizador de la actividad para ver esta votación");
+  }
+
+  private LocalDateTime normalizarFechaAlternativa(LocalDateTime fecha)
+  {
+    return fecha.truncatedTo(ChronoUnit.MINUTES);
   }
 
   private void validarExistenciaUsuario(String usuarioId)
@@ -301,6 +335,11 @@ class VotacionesServiceImplem implements VotacionesService
       throw new QuorumInvalidoException(
           "El quorum minimo (%d) no puede ser menor a la cantidad minima de participantes de la actividad (%d)"
               .formatted(quorumMinimo, actividad.getMinimoParticipantes()));
+
+    if (quorumMinimo > actividad.getMaximoParticipantes())
+      throw new QuorumInvalidoException(
+          "El quórum mínimo (%d) no puede superar la cantidad máxima de participantes de la actividad (%d)"
+              .formatted(quorumMinimo, actividad.getMaximoParticipantes()));
   }
 
   private Alternativa crearAlternativa(AlternativaPostDto dto, int numero, Actividad actividad)
@@ -424,7 +463,7 @@ class VotacionesServiceImplem implements VotacionesService
 
   private void notificarReprogramacion(Actividad actividad, LocalDateTime fechaAnterior, String votacionId)
   {
-    String contenido = "La actividad '%s' se reprogramo del %s al %s.".formatted(
+    String contenido = "La actividad '%s' se reprogramó del %s al %s.".formatted(
         actividad.getTitulo(),
         fechaAnterior.format(FORMATO),
         actividad.getFechaRealizacion().format(FORMATO));

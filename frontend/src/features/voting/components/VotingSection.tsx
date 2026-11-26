@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/Button';
 import { ApiError } from '../../../lib/api';
 import { useAuth } from '../../auth/authContext';
 import type { UserId } from '../../auth/types';
+import { formatFechaHora, toDatetimeLocalValue } from '../../../utils/dateTime';
 import { votingApi } from '../votingApi';
 import type { AlternativaDto, VotacionDto } from '../types';
 import { VotingCreateForm } from './VotingCreateForm';
@@ -12,8 +13,10 @@ import { VotingCreateForm } from './VotingCreateForm';
 interface VotingSectionProps {
   actividadId: string;
   organizadorId: UserId;
+  minimoParticipantes?: number;
+  maximoParticipantes?: number;
   permiteAbrirVotacion?: boolean;
-  onActivityChanged?: () => void;
+  onActivityChanged?: () => Promise<void> | void;
 }
 
 function badgeParaClima(cumple: boolean | null) {
@@ -26,6 +29,8 @@ function badgeParaClima(cumple: boolean | null) {
 export const VotingSection: React.FC<VotingSectionProps> = ({
   actividadId,
   organizadorId,
+  minimoParticipantes,
+  maximoParticipantes,
   permiteAbrirVotacion = true,
   onActivityChanged,
 }) => {
@@ -97,6 +102,15 @@ export const VotingSection: React.FC<VotingSectionProps> = ({
 
   async function handleAgregarAlternativa() {
     if (!token || !votacion || !nuevaFechaAlternativa) return;
+    const normalizada = nuevaFechaAlternativa.slice(0, 16);
+    const yaExiste = votacion.alternativasDtos.some(
+      (alt) => toDatetimeLocalValue(alt.fecha) === normalizada,
+    );
+    if (yaExiste) {
+      setError('Ya existe una alternativa propuesta para esa misma fecha y hora.');
+      return;
+    }
+
     setBusy(true);
     setError('');
     try {
@@ -135,7 +149,7 @@ export const VotingSection: React.FC<VotingSectionProps> = ({
     try {
       const cerrada = await votingApi.cerrar(votacion.id, token);
       setVotacion(cerrada);
-      onActivityChanged?.();
+      await onActivityChanged?.();
     } catch (requestError) {
       setError(requestError instanceof ApiError ? requestError.message : 'No pudimos cerrar la votación.');
     } finally {
@@ -171,6 +185,8 @@ export const VotingSection: React.FC<VotingSectionProps> = ({
     return (
       <VotingCreateForm
         actividadId={actividadId}
+        minimoParticipantes={minimoParticipantes}
+        maximoParticipantes={maximoParticipantes}
         onCreated={(creada) => {
           setVotacion(creada);
           setShowCreateForm(false);
@@ -226,7 +242,7 @@ export const VotingSection: React.FC<VotingSectionProps> = ({
           <p>Quórum mínimo: <strong>{votacion.quorumMinimo}</strong> votos</p>
           <p>
             {votacion.abierta ? 'Vence' : 'Venció'}:{' '}
-            {new Date(votacion.fechaLimite).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })} hs
+            {formatFechaHora(votacion.fechaLimite)} hs
           </p>
         </div>
 
@@ -235,7 +251,7 @@ export const VotingSection: React.FC<VotingSectionProps> = ({
             {votacion.alternativaGanadora ? (
               <p className="text-green-800 font-medium">
                 ✅ Ganó la alternativa del{' '}
-                {new Date(votacion.alternativaGanadora.fecha).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })} hs
+                {formatFechaHora(votacion.alternativaGanadora.fecha)} hs
                 — la actividad fue reprogramada.
               </p>
             ) : (
@@ -247,45 +263,51 @@ export const VotingSection: React.FC<VotingSectionProps> = ({
         )}
 
         <ul className="space-y-3">
-          {votacion.alternativasDtos.map((alternativa: AlternativaDto) => (
-            <li
-              key={alternativa.numeroAlternativa}
-              className="flex items-center justify-between gap-3 border border-gray-200 rounded-lg p-3"
-            >
-              <div>
-                <p className="font-medium text-gray-900">
-                  {new Date(alternativa.fecha).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })} hs
-                </p>
-                <div className="flex items-center gap-2 mt-1">
-                  {badgeParaClima(alternativa.cumpleReglasClima)}
-                  <span className="text-xs text-gray-500">{alternativa.cantidadVotos} voto(s)</span>
+          {votacion.alternativasDtos.map((alternativa: AlternativaDto) => {
+            const esMiVoto = votacion.alternativaVotadaPorUsuario === alternativa.numeroAlternativa;
+            return (
+              <li
+                key={alternativa.numeroAlternativa}
+                className={`flex items-center justify-between gap-3 border rounded-lg p-3 ${
+                  esMiVoto ? 'border-indigo-300 bg-indigo-50/60' : 'border-gray-200'
+                }`}
+              >
+                <div>
+                  <p className="font-medium text-gray-900">
+                    {formatFechaHora(alternativa.fecha)} hs
+                  </p>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    {badgeParaClima(alternativa.cumpleReglasClima)}
+                    {esMiVoto && <Badge variant="info">Tu voto</Badge>}
+                    <span className="text-xs text-gray-500">{alternativa.cantidadVotos} voto(s)</span>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2">
-                {votacion.abierta && (
-                  <Button
-                    variant="secondary"
-                    className="text-xs px-3 py-1"
-                    disabled={busy}
-                    onClick={() => handleVotar(alternativa.numeroAlternativa)}
-                  >
-                    Votar
-                  </Button>
-                )}
-                {votacion.abierta && esOrganizador && (
-                  <Button
-                    variant="danger"
-                    className="text-xs px-3 py-1"
-                    disabled={busy}
-                    onClick={() => handleEliminarAlternativa(alternativa.numeroAlternativa)}
-                  >
-                    Quitar
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
+                <div className="flex items-center gap-2">
+                  {votacion.abierta && (
+                    <Button
+                      variant={esMiVoto ? 'primary' : 'secondary'}
+                      className="text-xs px-3 py-1"
+                      disabled={busy || esMiVoto}
+                      onClick={() => handleVotar(alternativa.numeroAlternativa)}
+                    >
+                      {esMiVoto ? 'Votado' : 'Votar'}
+                    </Button>
+                  )}
+                  {votacion.abierta && esOrganizador && (
+                    <Button
+                      variant="danger"
+                      className="text-xs px-3 py-1"
+                      disabled={busy}
+                      onClick={() => handleEliminarAlternativa(alternativa.numeroAlternativa)}
+                    >
+                      Quitar
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
 
         {votacion.abierta && esOrganizador && (

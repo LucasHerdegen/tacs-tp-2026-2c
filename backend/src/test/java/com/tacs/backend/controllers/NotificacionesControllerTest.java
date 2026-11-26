@@ -1,6 +1,7 @@
 package com.tacs.backend.controllers;
 
 import com.tacs.backend.dtos.notificaciones.ContadorNoLeidasDto;
+import com.tacs.backend.dtos.notificaciones.MarcarLeidasRequest;
 import com.tacs.backend.dtos.notificaciones.NotificacionDto;
 import com.tacs.backend.services.NotificacionInboxService;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,7 +20,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class NotificacionesControllerTest
@@ -75,9 +78,20 @@ class NotificacionesControllerTest
   @Test
   void marcarTodasComoLeidasDelegaEnElServiceYDevuelve204()
   {
-    ResponseEntity<Void> respuesta = controller.marcarTodasComoLeidas(jwt);
+    ResponseEntity<Void> respuesta = controller.marcarTodasComoLeidas(null, jwt);
 
     verify(notificacionInboxService).marcarTodasComoLeidas("usr-1");
+    assertThat(respuesta.getStatusCode().value()).isEqualTo(204);
+  }
+
+  @Test
+  void marcarComoLeidasConIdsDelegaEnElServiceYDevuelve204()
+  {
+    MarcarLeidasRequest request = new MarcarLeidasRequest(List.of("n1", "n2"));
+
+    ResponseEntity<Void> respuesta = controller.marcarTodasComoLeidas(request, jwt);
+
+    verify(notificacionInboxService).marcarComoLeidas("usr-1", List.of("n1", "n2"));
     assertThat(respuesta.getStatusCode().value()).isEqualTo(204);
   }
 }

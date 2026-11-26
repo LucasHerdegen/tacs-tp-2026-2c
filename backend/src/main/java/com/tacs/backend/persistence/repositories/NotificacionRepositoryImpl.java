@@ -10,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,6 +41,12 @@ public class NotificacionRepositoryImpl implements NotificacionRepository
   public List<Notificacion> findNoLeidasByUsuario(String usuarioId)
   {
     return mongoRepository.findByUsuarioIdAndLeidaFalse(usuarioId).stream().map(mapper::toDomain).toList();
+  }
+
+  @Override
+  public List<Notificacion> findNoLeidasByUsuarioYIds(String usuarioId, Collection<String> ids)
+  {
+    return mongoRepository.findByUsuarioIdAndIdInAndLeidaFalse(usuarioId, ids).stream().map(mapper::toDomain).toList();
   }
 
   @Override

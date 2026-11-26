@@ -172,6 +172,29 @@ class VotacionesControllerTest
         .andExpect(status().isUnauthorized());
   }
 
+  @Test
+  void participantePuedeObtenerVotacionDevuelveOk() throws Exception
+  {
+    when(votacionesService.obtenerVotacion("vot-1", "part-id")).thenReturn(mockVotacionDto);
+
+    mockMvc.perform(get("/api/votaciones/vot-1")
+            .header("Authorization", "Bearer " + tokenParticipante))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value("vot-1"));
+  }
+
+  @Test
+  void ajenoNoPuedeObtenerVotacionDevuelveForbidden() throws Exception
+  {
+    when(votacionesService.obtenerVotacion("vot-1", "ajeno-id"))
+        .thenThrow(new NoParticipanteException("Debes ser participante u organizador de la actividad para ver esta votación"));
+
+    mockMvc.perform(get("/api/votaciones/vot-1")
+            .header("Authorization", "Bearer " + tokenAjeno))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.detail").value("Debes ser participante u organizador de la actividad para ver esta votación"));
+  }
+
   // ==================== Tests de Crear Votación ====================
 
   @Test

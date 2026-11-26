@@ -42,4 +42,5 @@ export interface VotacionDto {
   quorumMinimo: number;
   abierta: boolean;
   alternativaGanadora: AlternativaDto | null;
+  alternativaVotadaPorUsuario?: number | null;
 }

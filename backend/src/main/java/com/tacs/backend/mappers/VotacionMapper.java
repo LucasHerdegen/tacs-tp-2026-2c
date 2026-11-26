@@ -5,6 +5,7 @@ import com.tacs.backend.domain.clima.Clima;
 import com.tacs.backend.domain.clima.ReglasClima;
 import com.tacs.backend.domain.votacion.Alternativa;
 import com.tacs.backend.domain.votacion.Votacion;
+import com.tacs.backend.domain.votacion.Voto;
 import com.tacs.backend.dtos.clima.ClimaDto;
 import com.tacs.backend.dtos.votacion.AlternativaDto;
 import com.tacs.backend.dtos.votacion.VotacionDto;
@@ -24,7 +25,13 @@ public class VotacionMapper
 
   public VotacionDto votacionToVotacionDto(Votacion votacion)
   {
+    return votacionToVotacionDto(votacion, null);
+  }
+
+  public VotacionDto votacionToVotacionDto(Votacion votacion, String usuarioId)
+  {
     Alternativa ganadora = votacion.getAlternativaGanadora();
+    Integer alternativaVotada = obtenerAlternativaVotadaPorUsuario(votacion, usuarioId);
 
     return new VotacionDto(
         votacion.getId(),
@@ -37,8 +44,24 @@ public class VotacionMapper
             .collect(Collectors.toList()),
         votacion.getQuorumMinimo(),
         votacion.isAbierta(),
-        ganadora == null ? null : alternativaToAlternativaDto(ganadora, votacion)
+        ganadora == null ? null : alternativaToAlternativaDto(ganadora, votacion),
+        alternativaVotada
     );
+  }
+
+  private Integer obtenerAlternativaVotadaPorUsuario(Votacion votacion, String usuarioId)
+  {
+    if (usuarioId == null || votacion.getVotos() == null)
+      return null;
+
+    return votacion.getVotos().stream()
+        .filter(voto -> voto.getUsuario() != null
+            && usuarioId.equals(voto.getUsuario().getId())
+            && voto.getAlternativa() != null)
+        .map(Voto::getAlternativa)
+        .map(Alternativa::getNumeroAlternativa)
+        .findFirst()
+        .orElse(null);
   }
 
   // Ahora recibe la Votacion para poder contar los votos de esta alternativa puntual

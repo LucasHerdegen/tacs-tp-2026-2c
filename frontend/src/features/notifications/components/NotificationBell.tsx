@@ -69,11 +69,19 @@ export const NotificationBell: React.FC = () => {
       const pagina = await notificationsApi.misNotificaciones(token, { size });
       setNotificaciones(pagina.content);
 
-      const habiaNoLeidas = pagina.content.some((n) => !n.leida) || count > 0;
-      if (habiaNoLeidas) {
-        await notificationsApi.marcarTodasComoLeidas(token);
-        setNotificaciones((prev) => prev.map((n) => ({ ...n, leida: true })));
-        setCount(0);
+      const idsNoLeidas = pagina.content.filter((n) => !n.leida).map((n) => n.id);
+      if (idsNoLeidas.length > 0) {
+        await notificationsApi.marcarComoLeidas(idsNoLeidas, token);
+        const idsMarcados = new Set(idsNoLeidas);
+        setNotificaciones((prev) =>
+          prev.map((n) => (idsMarcados.has(n.id) ? { ...n, leida: true } : n)),
+        );
+        try {
+          const { cantidad } = await notificationsApi.contarNoLeidas(token);
+          setCount(cantidad);
+        } catch {
+          setCount((prev) => Math.max(0, prev - idsNoLeidas.length));
+        }
       }
     } catch (err) {
       setErrorList(
@@ -108,7 +116,7 @@ export const NotificationBell: React.FC = () => {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 max-h-96 overflow-y-auto bg-white rounded-xl shadow-lg border border-gray-100 z-50">
+        <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-80 max-h-96 overflow-y-auto bg-white rounded-xl shadow-lg border border-gray-100 z-50">
           <div className="px-4 py-3 border-b border-gray-100">
             <h3 className="text-sm font-bold text-gray-900">Notificaciones</h3>
           </div>

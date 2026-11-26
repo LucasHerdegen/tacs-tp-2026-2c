@@ -25,7 +25,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class NotificacionInboxServiceImplemTest
@@ -176,6 +180,29 @@ class NotificacionInboxServiceImplemTest
     ArgumentCaptor<List<Notificacion>> captor = ArgumentCaptor.forClass(List.class);
     verify(notificacionRepository).saveAll(captor.capture());
     assertThat(captor.getValue()).allMatch(Notificacion::isLeida);
+  }
+
+  @Test
+  void marcarComoLeidasPorIdsActualizaSoloLasIndicadasDelUsuario()
+  {
+    when(notificacionRepository.findNoLeidasByUsuarioYIds("usr-1", List.of("n1")))
+        .thenReturn(List.of(notificacion("n1", "usr-1", false)));
+
+    service.marcarComoLeidas("usr-1", List.of("n1"));
+
+    ArgumentCaptor<List<Notificacion>> captor = ArgumentCaptor.forClass(List.class);
+    verify(notificacionRepository).saveAll(captor.capture());
+    assertThat(captor.getValue()).hasSize(1);
+    assertThat(captor.getValue().get(0).isLeida()).isTrue();
+    assertThat(captor.getValue().get(0).getFechaLectura()).isNotNull();
+  }
+
+  @Test
+  void marcarComoLeidasConListaVaciaNoConsultaNiGuarda()
+  {
+    service.marcarComoLeidas("usr-1", List.of());
+
+    verifyNoInteractions(notificacionRepository);
   }
 
   @Test

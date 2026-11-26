@@ -21,5 +21,7 @@ public interface NotificacionInboxService
 
   void marcarComoLeida(String notificacionId, String usuarioId);
 
+  void marcarComoLeidas(String usuarioId, Collection<String> ids);
+
   void marcarTodasComoLeidas(String usuarioId);
 }

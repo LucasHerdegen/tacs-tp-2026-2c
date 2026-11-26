@@ -24,7 +24,7 @@ public interface VotacionesService
    */
   Optional<VotacionDto> abrirVotacionAutomatica(String actividadId);
 
-  VotacionDto obtenerVotacion(String votacionId);
+  VotacionDto obtenerVotacion(String votacionId, String usuarioId);
 
   VotacionDto agregarAlternativa(String votacionId, AlternativaPostDto alternativaPostDto, String usuarioId);
 

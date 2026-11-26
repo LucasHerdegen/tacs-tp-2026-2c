@@ -48,7 +48,7 @@ class VotacionesServiceImplemNotificacionesTest
 {
   private static final Ubicacion UBICACION = new Ubicacion("Palermo", -34.58, -58.43);
 
-  private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd:MM:yyyy HH:mm");
+  private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
   @Mock
   private VotacionesRepository votacionesRepository;
@@ -102,7 +102,7 @@ class VotacionesServiceImplemNotificacionesTest
 
     when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
     when(votacionesRepository.cerrarSiAbierta(votacion)).thenReturn(Optional.of(votacion));
-    when(votacionMapper.votacionToVotacionDto(votacion)).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(votacion, "1")).thenReturn(mock(VotacionDto.class));
 
     service.resolverVotacion("10", "1");
 
@@ -129,7 +129,7 @@ class VotacionesServiceImplemNotificacionesTest
 
     when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
     when(votacionesRepository.cerrarSiAbierta(votacion)).thenReturn(Optional.of(votacion));
-    when(votacionMapper.votacionToVotacionDto(votacion)).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(votacion, "1")).thenReturn(mock(VotacionDto.class));
 
     service.resolverVotacion("10", "1");
 
@@ -153,7 +153,7 @@ class VotacionesServiceImplemNotificacionesTest
 
     when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
     when(votacionesRepository.cerrarSiAbierta(votacion)).thenReturn(Optional.of(votacion));
-    when(votacionMapper.votacionToVotacionDto(votacion)).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(votacion, "1")).thenReturn(mock(VotacionDto.class));
 
     assertThat(actividad.getEstado()).isEqualTo(TipoEstadoActividad.CONFIRMADA);
 
@@ -178,12 +178,12 @@ class VotacionesServiceImplemNotificacionesTest
 
     when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
     when(votacionesRepository.cerrarSiAbierta(votacion)).thenReturn(Optional.of(votacion));
-    when(votacionMapper.votacionToVotacionDto(votacion)).thenReturn(mock(VotacionDto.class));
+    when(votacionMapper.votacionToVotacionDto(votacion, "1")).thenReturn(mock(VotacionDto.class));
 
     service.resolverVotacion("10", "1");
 
     verify(servicioNotificaciones)
-        .notificarATodos(contains(actividad.getTitulo()), eq(actividad.getParticipantes()));
+        .notificarATodos(contains("No se alcanzó el quórum mínimo de votos"), eq(actividad.getParticipantes()));
 
     assertThat(actividad.getEstado()).isEqualTo(TipoEstadoActividad.CANCELADA);
   }
@@ -203,7 +203,7 @@ class VotacionesServiceImplemNotificacionesTest
     assertThat(resultado).isEmpty();
 
     verify(servicioNotificaciones)
-        .notificarATodos(contains(actividad.getTitulo()), eq(actividad.getParticipantes()));
+        .notificarATodos(contains("No se encontraron fechas alternativas con buen pronóstico"), eq(actividad.getParticipantes()));
 
     assertThat(actividad.getEstado()).isEqualTo(TipoEstadoActividad.CANCELADA);
   }

@@ -5,9 +5,13 @@ import com.tacs.backend.domain.actividad.TipoActividad;
 import com.tacs.backend.domain.actividad.Ubicacion;
 import com.tacs.backend.domain.clima.Clima;
 import com.tacs.backend.domain.clima.ReglasClima;
+import com.tacs.backend.domain.usuario.TipoRol;
+import com.tacs.backend.domain.usuario.Usuario;
 import com.tacs.backend.domain.votacion.Alternativa;
 import com.tacs.backend.domain.votacion.Votacion;
+import com.tacs.backend.domain.votacion.Voto;
 import com.tacs.backend.dtos.votacion.AlternativaDto;
+import com.tacs.backend.dtos.votacion.VotacionDto;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -51,6 +55,28 @@ class VotacionMapperTest
     AlternativaDto dto = mapper.alternativaToAlternativaDto(alternativa, votacion);
 
     assertThat(dto.cumpleReglasClima()).isFalse();
+  }
+
+  @Test
+  void votacionToVotacionDtoExponeAlternativaVotadaPorUsuario()
+  {
+    Votacion votacion = crearVotacion(null);
+    Alternativa alternativa = crearAlternativa(new Clima(5, 22, 10));
+    alternativa.setNumeroAlternativa(2);
+    votacion.agregarAlternativa(alternativa);
+
+    Usuario usuario = new Usuario("part", "pass", TipoRol.USER);
+    usuario.setId("usr-2");
+    Voto voto = new Voto();
+    voto.setUsuario(usuario);
+    voto.setAlternativa(alternativa);
+    votacion.registrarVoto(voto);
+
+    VotacionDto dtoConVoto = mapper.votacionToVotacionDto(votacion, "usr-2");
+    VotacionDto dtoSinVoto = mapper.votacionToVotacionDto(votacion, "usr-otro");
+
+    assertThat(dtoConVoto.alternativaVotadaPorUsuario()).isEqualTo(2);
+    assertThat(dtoSinVoto.alternativaVotadaPorUsuario()).isNull();
   }
 
   private Votacion crearVotacion(ReglasClima reglasClima)
