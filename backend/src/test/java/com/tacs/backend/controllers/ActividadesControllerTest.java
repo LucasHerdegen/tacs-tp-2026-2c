@@ -10,6 +10,8 @@ import com.tacs.backend.domain.usuario.Usuario;
 import com.tacs.backend.dtos.actividades.ActividadDto;
 import com.tacs.backend.dtos.clima.PronosticoRespuestaDto;
 import com.tacs.backend.dtos.usuario.UsuarioDto;
+import com.tacs.backend.exceptions.EstadoInvalidoException;
+import com.tacs.backend.exceptions.NoParticipanteException;
 import com.tacs.backend.exceptions.RateLimitClimaExcedidoException;
 import com.tacs.backend.repositories.UsuarioRepository;
 import com.tacs.backend.services.ActividadesService;
@@ -39,6 +41,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -218,6 +221,42 @@ class ActividadesControllerTest
         .andExpect(status().isNoContent());
 
     verify(actividadesService).bajarseActividad("act-1", "user-id");
+  }
+
+  @Test
+  void bajarseActividadCanceladaDevuelveBadRequest() throws Exception
+  {
+    doThrow(new EstadoInvalidoException("No se pueden bajar participantes de una actividad CANCELADA"))
+        .when(actividadesService).bajarseActividad("act-1", "user-id");
+
+    mockMvc.perform(delete("/api/actividades/act-1/participantes")
+            .header("Authorization", "Bearer " + tokenYo))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.detail").value("No se pueden bajar participantes de una actividad CANCELADA"));
+  }
+
+  @Test
+  void bajarseActividadSinSerParticipanteDevuelveForbidden() throws Exception
+  {
+    doThrow(new NoParticipanteException("No sos participante de esta actividad"))
+        .when(actividadesService).bajarseActividad("act-1", "user-id");
+
+    mockMvc.perform(delete("/api/actividades/act-1/participantes")
+            .header("Authorization", "Bearer " + tokenYo))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.detail").value("No sos participante de esta actividad"));
+  }
+
+  @Test
+  void obtenerClimaActividad_actividadCancelada_devuelveBadRequest() throws Exception
+  {
+    when(actividadesService.obtenerClimaActividad("act-1", "user-id"))
+        .thenThrow(new EstadoInvalidoException("El pronóstico no está disponible para actividades canceladas"));
+
+    mockMvc.perform(get("/api/actividades/act-1/clima")
+            .header("Authorization", "Bearer " + tokenYo))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.detail").value("El pronóstico no está disponible para actividades canceladas"));
   }
 
   @Test

@@ -2,8 +2,10 @@ package com.tacs.backend.domain.actividad;
 
 import com.tacs.backend.domain.usuario.TipoRol;
 import com.tacs.backend.domain.usuario.Usuario;
+import com.tacs.backend.exceptions.AccesoDenegadoException;
 import com.tacs.backend.exceptions.CapacidadMaximaException;
 import com.tacs.backend.exceptions.EstadoInvalidoException;
+import com.tacs.backend.exceptions.NoParticipanteException;
 import com.tacs.backend.exceptions.YaEsParticipanteException;
 import org.junit.jupiter.api.Test;
 
@@ -169,6 +171,64 @@ class ActividadTest
     actividad.cambiarEstado(TipoEstadoActividad.FINALIZADA);
 
     assertThat(actividad.getEstado()).isEqualTo(TipoEstadoActividad.FINALIZADA);
+  }
+
+  @Test
+  void removerParticipanteDeActividadCanceladaLanzaEstadoInvalidoException()
+  {
+    Actividad actividad = crearActividad(LocalDateTime.now().plusDays(1));
+    Usuario participante = crearUsuarioConId("1");
+    actividad.agregarParticipante(participante);
+    actividad.setEstado(TipoEstadoActividad.CANCELADA);
+
+    assertThatThrownBy(() -> actividad.removerParticipante(participante))
+        .isInstanceOf(EstadoInvalidoException.class)
+        .hasMessageContaining("CANCELADA");
+  }
+
+  @Test
+  void removerParticipanteDeActividadFinalizadaLanzaEstadoInvalidoException()
+  {
+    Actividad actividad = crearActividad(LocalDateTime.now().plusDays(1));
+    Usuario participante = crearUsuarioConId("1");
+    actividad.agregarParticipante(participante);
+    actividad.setEstado(TipoEstadoActividad.FINALIZADA);
+
+    assertThatThrownBy(() -> actividad.removerParticipante(participante))
+        .isInstanceOf(EstadoInvalidoException.class)
+        .hasMessageContaining("FINALIZADA");
+  }
+
+  @Test
+  void removerOrganizadorLanzaAccesoDenegadoException()
+  {
+    Actividad actividad = crearActividad(LocalDateTime.now().plusDays(1));
+
+    assertThatThrownBy(() -> actividad.removerParticipante(actividad.getOrganizador()))
+        .isInstanceOf(AccesoDenegadoException.class);
+  }
+
+  @Test
+  void removerUsuarioQueNoParticipaLanzaNoParticipanteException()
+  {
+    Actividad actividad = crearActividad(LocalDateTime.now().plusDays(1));
+
+    assertThatThrownBy(() -> actividad.removerParticipante(crearUsuarioConId("404")))
+        .isInstanceOf(NoParticipanteException.class);
+  }
+
+  @Test
+  void removerParticipantePorDebajoDelMinimoVuelveAPropuesta()
+  {
+    Actividad actividad = crearActividad(LocalDateTime.now().plusDays(1));
+    Usuario participante = crearUsuarioConId("1");
+    actividad.agregarParticipante(participante);
+    assertThat(actividad.getEstado()).isEqualTo(TipoEstadoActividad.CONFIRMADA);
+
+    actividad.removerParticipante(participante);
+
+    assertThat(actividad.getEstado()).isEqualTo(TipoEstadoActividad.PROPUESTA);
+    assertThat(actividad.getParticipantes()).hasSize(1);
   }
 
   /* ==================== Auxiliares ==================== */

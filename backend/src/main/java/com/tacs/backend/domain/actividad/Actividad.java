@@ -7,6 +7,7 @@ import com.tacs.backend.domain.usuario.Usuario;
 import com.tacs.backend.exceptions.AccesoDenegadoException;
 import com.tacs.backend.exceptions.CapacidadMaximaException;
 import com.tacs.backend.exceptions.EstadoInvalidoException;
+import com.tacs.backend.exceptions.NoParticipanteException;
 import com.tacs.backend.exceptions.YaEsParticipanteException;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -174,15 +175,24 @@ public class Actividad
   }
 
   /**
-   * Da de baja a un participante de la actividad. El organizador no puede ser removido.
+   * Da de baja a un participante de la actividad. El organizador no puede ser removido
+   * y no se permiten bajas sobre actividades canceladas o finalizadas.
    *
    * @param usuario El usuario que desea bajarse.
+   * @throws EstadoInvalidoException Si la actividad esta cancelada o finalizada.
    * @throws AccesoDenegadoException Si el usuario a remover es el organizador.
+   * @throws NoParticipanteException Si el usuario no esta inscripto en la actividad.
    */
   public void removerParticipante(Usuario usuario)
   {
+    if (this.estado == TipoEstadoActividad.CANCELADA || this.estado == TipoEstadoActividad.FINALIZADA)
+      throw new EstadoInvalidoException("No se pueden bajar participantes de una actividad " + this.estado);
+
     if (this.organizador != null && this.organizador.equals(usuario))
       throw new AccesoDenegadoException("El organizador no puede bajarse de la actividad");
+
+    if (!this.participantes.contains(usuario))
+      throw new NoParticipanteException("No sos participante de esta actividad");
 
     this.participantes.remove(usuario);
 

@@ -13,6 +13,7 @@ import com.tacs.backend.dtos.clima.ClimaDto;
 import com.tacs.backend.dtos.clima.PronosticoRespuestaDto;
 import com.tacs.backend.exceptions.AccesoDenegadoException;
 import com.tacs.backend.exceptions.ActividadNotFoundException;
+import com.tacs.backend.exceptions.EstadoInvalidoException;
 import com.tacs.backend.exceptions.NoParticipanteException;
 import com.tacs.backend.exceptions.PronosticoFueraDeCoberturaException;
 import com.tacs.backend.exceptions.ProveedorClimaIndisponibleException;
@@ -296,6 +297,9 @@ public class ActividadesServiceImplem implements ActividadesService
 
     if (!esParticipante && !esOrganizador)
       throw new NoParticipanteException("Debes ser participante u organizador de la actividad para ver su clima");
+
+    if (actividad.getEstado() == TipoEstadoActividad.CANCELADA)
+      throw new EstadoInvalidoException("El pronóstico no está disponible para actividades canceladas");
 
     TipoProveedorClima proveedorPreferido = resolverProveedorPreferido(usuarioId, actividad);
     ContextoProveedorClima.iniciarConPresupuesto(

@@ -731,6 +731,26 @@ class ActividadesServiceImplemTest
   }
 
   @Test
+  @DisplayName("Obtener clima de actividad cancelada - Lanza EstadoInvalidoException sin consultar proveedor")
+  void obtenerClimaActividad_ActividadCancelada_LanzaEstadoInvalidoException()
+  {
+    String actividadId = "100";
+    String usuarioId = "1";
+    actividadMock.setOrganizador(usuarioMock);
+    actividadMock.setParticipantes(List.of(usuarioMock));
+    actividadMock.setEstado(TipoEstadoActividad.CANCELADA);
+
+    when(usuarioRepository.existsById(usuarioId)).thenReturn(true);
+    when(actividadesRepository.findById(actividadId)).thenReturn(Optional.of(actividadMock));
+
+    assertThatThrownBy(() -> actividadesService.obtenerClimaActividad(actividadId, usuarioId))
+        .isInstanceOf(EstadoInvalidoException.class)
+        .hasMessageContaining("canceladas");
+
+    verifyNoInteractions(proveedorClima);
+  }
+
+  @Test
   @DisplayName("Buscar actividades delega al repositorio y mapea a DTO exitosamente (Happy Path)")
   void buscarActividades_ParametrosValidos_DelegaAlRepositorioYRetornaPageDto()
   {

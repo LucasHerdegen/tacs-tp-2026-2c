@@ -9,6 +9,7 @@ import { ApiError } from '../../../lib/api';
 import { activitiesApi } from '../activitiesApi';
 import { ESTADO_BADGE, TIPO_ACTIVIDAD_LABEL } from '../activityLabels';
 import { VotingSection } from '../../voting/components/VotingSection';
+import { ARGENTINA_TIMEZONE, parseFechaArgentina } from '../../../utils/dateTime';
 import type { Actividad, PronosticoRespuesta } from '../types';
 import {
   canManageActivity,
@@ -112,7 +113,7 @@ export const ActivityDetail: React.FC = () => {
   }, [obtenerDetalle]);
 
   async function handleJoin() {
-    if (!token || !user || !activity || estaCancelada) return;
+    if (!token || !user || !activity || esEstadoTerminal) return;
     setBusy(true);
     setError('');
     try {
@@ -126,7 +127,7 @@ export const ActivityDetail: React.FC = () => {
   }
 
   async function handleConfirmLeave() {
-    if (!token || !user || !activity || estaCancelada) return;
+    if (!token || !user || !activity || esEstadoTerminal) return;
     setLeaving(true);
     setError('');
     try {
@@ -167,7 +168,7 @@ export const ActivityDetail: React.FC = () => {
   const getFormattedSchedule = () => {
     if (!activity) return { fechaTexto: '', horarioTexto: '', duracionTexto: '' };
     try {
-      const inicio = new Date(activity.fecha);
+      const inicio = parseFechaArgentina(activity.fecha);
       const duracion = activity.duracionEstimada || 1;
       const fin = new Date(inicio.getTime() + duracion * 3600 * 1000);
 
@@ -175,12 +176,23 @@ export const ActivityDetail: React.FC = () => {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
-        year: 'numeric'
+        year: 'numeric',
+        timeZone: ARGENTINA_TIMEZONE
       });
       const fechaTexto = fechaRaw.charAt(0).toUpperCase() + fechaRaw.slice(1);
 
-      const horaInicio = inicio.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-      const horaFin = fin.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+      const horaInicio = inicio.toLocaleTimeString('es-AR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        timeZone: ARGENTINA_TIMEZONE
+      });
+      const horaFin = fin.toLocaleTimeString('es-AR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        timeZone: ARGENTINA_TIMEZONE
+      });
 
       return {
         fechaTexto,
@@ -371,11 +383,11 @@ export const ActivityDetail: React.FC = () => {
                         className="flex flex-col sm:flex-row sm:justify-between text-purple-900 py-1 border-b border-purple-100 last:border-b-0 gap-1"
                       >
                         <span className="text-purple-700 font-medium">
-                          Reprogramado el {new Date(cambio.fecha).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} hs:
+                          Reprogramado el {parseFechaArgentina(cambio.fecha).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: ARGENTINA_TIMEZONE })} hs:
                         </span>
                         <span>
-                          De <span className="line-through text-purple-400">{new Date(cambio.fechaAntigua).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} hs</span> a{' '}
-                          <span className="font-bold text-purple-950">{new Date(cambio.fechaNueva).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} hs</span>
+                          De <span className="line-through text-purple-400">{parseFechaArgentina(cambio.fechaAntigua).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: ARGENTINA_TIMEZONE })} hs</span> a{' '}
+                          <span className="font-bold text-purple-950">{parseFechaArgentina(cambio.fechaNueva).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: ARGENTINA_TIMEZONE })} hs</span>
                         </span>
                       </div>
                     ))}
@@ -423,7 +435,7 @@ export const ActivityDetail: React.FC = () => {
             </span>
             {activity.organizador?.username}
             {user?.id === activity.organizador?.id && (
-              <span className="text-[10px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded font-normal">Tú</span>
+              <span className="text-[10px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded font-normal">Vos</span>
             )}
           </span>
         </div>
@@ -501,10 +513,10 @@ export const ActivityDetail: React.FC = () => {
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-6 text-center">
                   <p className="text-gray-600 mb-2">Sumate a la actividad para ver el pronóstico y participar de votaciones si el clima empeora.</p>
                 </div>
-              ) : pronostico?.pronosticoFuturo ? (
+              ) : (
                 <div className="space-y-4">
                   {/* Banner de Fallback si el proveedor Legacy falló */}
-                  {pronostico.fallbackActivo && (
+                  {pronostico?.fallbackActivo && (
                     <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2">
                       <span className="text-base">🛡️</span>
                       <div>
@@ -515,122 +527,174 @@ export const ActivityDetail: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Banner de degradación parcial cuando el pronóstico futuro existe pero falló el clima actual */}
-                  {pronostico.degradado && !pronostico.fallbackActivo && (
+                  {/* Banner de degradación parcial o total */}
+                  {(pronostico?.degradado && !pronostico?.fallbackActivo) || (!pronostico?.climaActual && !pronostico?.pronosticoFuturo) ? (
                     <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2">
                       <span className="text-base">⚠️</span>
                       <div>
-                        <span className="font-bold">Servicio climático parcialmente degradado:</span>{' '}
-                        {pronostico.mensajeEstado ??
-                          'Algunos datos climáticos no estuvieron disponibles temporalmente.'}
+                        <span className="font-bold">
+                          {pronostico?.climaActual && !pronostico?.pronosticoFuturo
+                            ? 'Pronóstico para la actividad no disponible:'
+                            : !pronostico?.climaActual && pronostico?.pronosticoFuturo
+                              ? 'Clima actual temporalmente no disponible:'
+                              : 'Servicio climático temporalmente degradado:'}
+                        </span>{' '}
+                        {pronostico?.mensajeEstado ??
+                          'No fue posible obtener el pronóstico en este momento. Podés seguir gestionando la actividad y sus votaciones con normalidad.'}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* Clima actual en la ubicación de la actividad */}
+                  {pronostico?.climaActual && (
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-xs uppercase font-bold tracking-wider text-gray-500">
+                          Clima actual en {activity.ubicacion.ciudad}
+                        </h3>
+                        <span className="text-[11px] font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                          Ahora
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="p-3 rounded-xl border bg-gray-50 border-gray-200 text-gray-900">
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs uppercase font-semibold tracking-wider text-gray-500">Temperatura</span>
+                            <span className="text-base">🌡️</span>
+                          </div>
+                          <p className="text-xl font-bold mt-1">{pronostico.climaActual.temperatura}°C</p>
+                        </div>
+
+                        <div className="p-3 rounded-xl border bg-gray-50 border-gray-200 text-gray-900">
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs uppercase font-semibold tracking-wider text-gray-500">Viento</span>
+                            <span className="text-base">💨</span>
+                          </div>
+                          <p className="text-xl font-bold mt-1">
+                            {pronostico.climaActual.viento} <span className="text-sm font-normal">km/h</span>
+                          </p>
+                        </div>
+
+                        <div className="p-3 rounded-xl border bg-gray-50 border-gray-200 text-gray-900">
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs uppercase font-semibold tracking-wider text-gray-500">Lluvia</span>
+                            <span className="text-base">🌧️</span>
+                          </div>
+                          <p className="text-xl font-bold mt-1">{pronostico.climaActual.probabilidadLluvia}%</p>
+                        </div>
                       </div>
                     </div>
                   )}
 
-                  {/* Semáforo Inteligente General */}
-                  {weatherStatus && (
-                    weatherStatus.apto ? (
-                      <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-center gap-2">
-                        <span className="text-base">☀️</span>
-                        <div>
-                          <span className="font-bold">Condiciones Óptimas:</span> El pronóstico actual cumple con todas las reglas climáticas acordadas.
+                  {/* Pronóstico para la fecha y hora de la actividad */}
+                  {pronostico?.pronosticoFuturo && (
+                    <div className={`space-y-3 ${pronostico.climaActual ? 'pt-3 border-t border-gray-100' : ''}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-xs uppercase font-bold tracking-wider text-gray-500">
+                          Pronóstico para la actividad
+                        </h3>
+                        <span className="text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+                          {schedule.fechaTexto} · {schedule.horarioTexto}
+                        </span>
+                      </div>
+
+                      {/* Semáforo Inteligente General */}
+                      {weatherStatus && (
+                        weatherStatus.apto ? (
+                          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-center gap-2">
+                            <span className="text-base">☀️</span>
+                            <div>
+                              <span className="font-bold">Condiciones Óptimas:</span> El pronóstico actual cumple con todas las reglas climáticas acordadas.
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-950 space-y-1.5">
+                            <div className="flex items-center gap-2 font-bold text-rose-900">
+                              <span className="text-base">⚠️</span>
+                              <span>Condiciones Desfavorables Detectadas:</span>
+                            </div>
+                            <ul className="list-disc list-inside space-y-0.5 text-[11px] text-rose-800 pl-1">
+                              {weatherStatus.alertas.map((alerta, idx) => (
+                                <li key={idx}>{alerta}</li>
+                              ))}
+                            </ul>
+                            <p className="text-[11px] text-rose-700 italic pt-0.5">
+                              Si estas condiciones persisten con {activity.horasAnticipacion ?? 24} hs de anticipación, se habilitará la votación para reprogramar.
+                            </p>
+                          </div>
+                        )
+                      )}
+
+                      {/* Grid de 3 Métricas con Semáforo Individual */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {/* Temperatura */}
+                        <div className={`p-3.5 rounded-xl border ${
+                          weatherStatus
+                            ? weatherStatus.tempOk
+                              ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
+                              : 'bg-rose-50 border-rose-200 text-rose-950'
+                            : 'bg-gray-50 border-gray-200 text-gray-900'
+                        }`}>
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs uppercase font-semibold tracking-wider text-gray-500">Temperatura</span>
+                            <span className="text-base">🌡️</span>
+                          </div>
+                          <p className="text-2xl font-bold mt-1">
+                            {pronostico.pronosticoFuturo.temperatura}°C
+                          </p>
+                          {weatherStatus && (
+                            <p className={`text-[11px] font-medium mt-1 ${weatherStatus.tempOk ? 'text-emerald-700' : 'text-rose-700 font-bold'}`}>
+                              {weatherStatus.tempOk ? '✓ Dentro de rango' : '✕ Fuera de rango'}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Viento */}
+                        <div className={`p-3.5 rounded-xl border ${
+                          weatherStatus
+                            ? weatherStatus.vientoOk
+                              ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
+                              : 'bg-rose-50 border-rose-200 text-rose-950'
+                            : 'bg-gray-50 border-gray-200 text-gray-900'
+                        }`}>
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs uppercase font-semibold tracking-wider text-gray-500">Viento</span>
+                            <span className="text-base">💨</span>
+                          </div>
+                          <p className="text-2xl font-bold mt-1">
+                            {pronostico.pronosticoFuturo.viento} <span className="text-sm font-normal">km/h</span>
+                          </p>
+                          {weatherStatus && (
+                            <p className={`text-[11px] font-medium mt-1 ${weatherStatus.vientoOk ? 'text-emerald-700' : 'text-rose-700 font-bold'}`}>
+                              {weatherStatus.vientoOk ? '✓ Aceptable' : '✕ Supera límite'}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Lluvia */}
+                        <div className={`p-3.5 rounded-xl border ${
+                          weatherStatus
+                            ? weatherStatus.lluviaOk
+                              ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
+                              : 'bg-rose-50 border-rose-200 text-rose-950'
+                            : 'bg-gray-50 border-gray-200 text-gray-900'
+                        }`}>
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs uppercase font-semibold tracking-wider text-gray-500">Lluvia</span>
+                            <span className="text-base">🌧️</span>
+                          </div>
+                          <p className="text-2xl font-bold mt-1">
+                            {pronostico.pronosticoFuturo.probabilidadLluvia}%
+                          </p>
+                          {weatherStatus && (
+                            <p className={`text-[11px] font-medium mt-1 ${weatherStatus.lluviaOk ? 'text-emerald-700' : 'text-rose-700 font-bold'}`}>
+                              {weatherStatus.lluviaOk ? '✓ Aceptable' : '✕ Supera límite'}
+                            </p>
+                          )}
                         </div>
                       </div>
-                    ) : (
-                      <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-950 space-y-1.5">
-                        <div className="flex items-center gap-2 font-bold text-rose-900">
-                          <span className="text-base">⚠️</span>
-                          <span>Condiciones Desfavorables Detectadas:</span>
-                        </div>
-                        <ul className="list-disc list-inside space-y-0.5 text-[11px] text-rose-800 pl-1">
-                          {weatherStatus.alertas.map((alerta, idx) => (
-                            <li key={idx}>{alerta}</li>
-                          ))}
-                        </ul>
-                        <p className="text-[11px] text-rose-700 italic pt-0.5">
-                          Si estas condiciones persisten con {activity.horasAnticipacion ?? 24} hs de anticipación, se habilitará la votación para reprogramar.
-                        </p>
-                      </div>
-                    )
+                    </div>
                   )}
-
-                  {/* Grid de 3 Métricas con Semáforo Individual */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {/* Temperatura */}
-                    <div className={`p-3.5 rounded-xl border ${
-                      weatherStatus
-                        ? weatherStatus.tempOk
-                          ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
-                          : 'bg-rose-50 border-rose-200 text-rose-950'
-                        : 'bg-gray-50 border-gray-200 text-gray-900'
-                    }`}>
-                      <div className="flex justify-between items-center">
-                        <span className="text-xs uppercase font-semibold tracking-wider text-gray-500">Temperatura</span>
-                        <span className="text-base">🌡️</span>
-                      </div>
-                      <p className="text-2xl font-bold mt-1">
-                        {pronostico.pronosticoFuturo.temperatura}°C
-                      </p>
-                      {weatherStatus && (
-                        <p className={`text-[11px] font-medium mt-1 ${weatherStatus.tempOk ? 'text-emerald-700' : 'text-rose-700 font-bold'}`}>
-                          {weatherStatus.tempOk ? '✓ Dentro de rango' : '✕ Fuera de rango'}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Viento */}
-                    <div className={`p-3.5 rounded-xl border ${
-                      weatherStatus
-                        ? weatherStatus.vientoOk
-                          ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
-                          : 'bg-rose-50 border-rose-200 text-rose-950'
-                        : 'bg-gray-50 border-gray-200 text-gray-900'
-                    }`}>
-                      <div className="flex justify-between items-center">
-                        <span className="text-xs uppercase font-semibold tracking-wider text-gray-500">Viento</span>
-                        <span className="text-base">💨</span>
-                      </div>
-                      <p className="text-2xl font-bold mt-1">
-                        {pronostico.pronosticoFuturo.viento} <span className="text-sm font-normal">km/h</span>
-                      </p>
-                      {weatherStatus && (
-                        <p className={`text-[11px] font-medium mt-1 ${weatherStatus.vientoOk ? 'text-emerald-700' : 'text-rose-700 font-bold'}`}>
-                          {weatherStatus.vientoOk ? '✓ Aceptable' : '✕ Supera límite'}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Lluvia */}
-                    <div className={`p-3.5 rounded-xl border ${
-                      weatherStatus
-                        ? weatherStatus.lluviaOk
-                          ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
-                          : 'bg-rose-50 border-rose-200 text-rose-950'
-                        : 'bg-gray-50 border-gray-200 text-gray-900'
-                    }`}>
-                      <div className="flex justify-between items-center">
-                        <span className="text-xs uppercase font-semibold tracking-wider text-gray-500">Lluvia</span>
-                        <span className="text-base">🌧️</span>
-                      </div>
-                      <p className="text-2xl font-bold mt-1">
-                        {pronostico.pronosticoFuturo.probabilidadLluvia}%
-                      </p>
-                      {weatherStatus && (
-                        <p className={`text-[11px] font-medium mt-1 ${weatherStatus.lluviaOk ? 'text-emerald-700' : 'text-rose-700 font-bold'}`}>
-                          {weatherStatus.lluviaOk ? '✓ Aceptable' : '✕ Supera límite'}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2">
-                  <span className="text-base">⚠️</span>
-                  <div>
-                    <span className="font-bold">Servicio climático temporalmente degradado:</span>{' '}
-                    {pronostico?.mensajeEstado ??
-                      'No fue posible obtener el pronóstico en este momento. Podés seguir gestionando la actividad y sus votaciones con normalidad.'}
-                  </div>
                 </div>
               )}
 
@@ -721,9 +785,9 @@ export const ActivityDetail: React.FC = () => {
                 <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs text-indigo-900 flex items-start gap-2.5 font-medium mb-4">
                   <span className="text-lg shrink-0">👑</span>
                   <div>
-                    <span className="font-bold block text-sm">Eres el organizador</span>
+                    <span className="font-bold block text-sm">Sos el organizador</span>
                     <p className="text-xs text-indigo-700 mt-0.5">
-                      Gestionas los cupos, las reglas de clima y la coordinación de esta actividad.
+                      Gestionás los cupos, las reglas de clima y la coordinación de esta actividad.
                     </p>
                   </div>
                 </div>
@@ -775,7 +839,7 @@ export const ActivityDetail: React.FC = () => {
                   variant={participationBtn.variant}
                   onClick={handleParticipationClick}
                   disabled={participationBtn.disabled}
-                  className="w-full text-base py-3 cursor-pointer"
+                  className={`w-full text-base py-3 ${participationBtn.disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                   {busy ? 'Procesando...' : participationBtn.text}
                 </Button>
@@ -832,7 +896,7 @@ export const ActivityDetail: React.FC = () => {
                             )}
                             {isMe && (
                               <span className="bg-indigo-100 text-indigo-800 text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                                Tú
+                                Vos
                               </span>
                             )}
                           </div>
@@ -876,7 +940,7 @@ export const ActivityDetail: React.FC = () => {
               </div>
               <div>
                 <h3 id="leave-modal-title" className="text-lg font-bold text-gray-900">
-                  ¿Deseas bajarte de la actividad?
+                  ¿Querés bajarte de la actividad?
                 </h3>
                 <p className="text-xs text-gray-500">Confirmación de desinscripción</p>
               </div>
@@ -888,11 +952,11 @@ export const ActivityDetail: React.FC = () => {
               </p>
               {activity.participantes.length >= activity.maximoParticipantes ? (
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
-                  <span className="font-bold">⚠️ Atención:</span> La actividad está actualmente completa ({activity.participantes.length}/{activity.maximoParticipantes}). Si te bajas ahora, liberarás tu lugar y otro usuario podría ocuparlo.
+                  <span className="font-bold">⚠️ Atención:</span> La actividad está actualmente completa ({activity.participantes.length}/{activity.maximoParticipantes}). Si te bajás ahora, vas a liberar tu lugar y otro usuario podría ocuparlo.
                 </div>
               ) : (
                 <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs text-gray-600">
-                  Liberarás tu cupo en la actividad ({activity.participantes.length}/{activity.maximoParticipantes}). Si decides volver a unirte más tarde, dependerá de la disponibilidad de lugares.
+                  Vas a liberar tu cupo en la actividad ({activity.participantes.length}/{activity.maximoParticipantes}). Si decidís volver a sumarte más tarde, va a depender de la disponibilidad de lugares.
                 </div>
               )}
             </div>
