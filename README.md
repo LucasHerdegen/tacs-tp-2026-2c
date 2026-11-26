@@ -122,13 +122,16 @@ cd backend
 ./mvnw test
 ```
 
-## Despliegue en la Nube (Render)
+## Despliegue en la Nube (Render + Netlify)
 
-El repositorio incluye el Blueprint [`render.yaml`](render.yaml) y la guía detallada [`docs/despliegue-nube.md`](docs/despliegue-nube.md) para desplegar en Render manteniendo aislado el servicio legacy:
+- **Frontend (Netlify):** https://sol-not-found.netlify.app
+- **Backend API (Render Free):** https://tacs-tp-2026-2c.onrender.com *(en el plan gratuito de Render, la instancia entra en reposo tras 15 min de inactividad y el primer request puede demorar 30–60 s en despertar)*.
 
-- **`tacs-frontend`**: Static Site (`rootDir: frontend`, rewrite `/* -> /index.html` y `VITE_API_URL` apuntando al backend).
-- **`tacs-backend`**: Web Service Docker con `healthCheckPath: /api/health`, `OTEL_SDK_DISABLED=true`, `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0` y conexión privada a `clima-legacy`.
-- **`tacs-clima-legacy`**: **Private Service (`type: pserv`)** sin URL pública ni acceso desde Internet, conectado únicamente por DNS privado (`fromService.hostport`) en la misma región (`oregon`) y con la sesión real `token.json` cargada vía Render Secret File (`/etc/secrets/token.json`) o variable secreta `LEGACY_CLIMA_TOKEN_JSON` (nunca en Git).
+El repositorio incluye [`Dockerfile.render`](Dockerfile.render), [`scripts/render-entrypoint.sh`](scripts/render-entrypoint.sh), el Blueprint [`render.yaml`](render.yaml) y la guía detallada [`docs/despliegue-nube.md`](docs/despliegue-nube.md) para desplegar gratis en Render manteniendo aislado el servicio legacy:
+
+- **Aislamiento privado en loopback (`127.0.0.1:9977`):** Como los *Private Services* de Render son pagos, `Dockerfile.render` co-loca `tacs-linux-amd64` supervisado (reinicio automático en `1s`) escuchando únicamente en `127.0.0.1:9977` dentro del mismo contenedor que Spring Boot, sin exponer ningún servicio ni puerto público para el proveedor legacy.
+- **Configuración del backend en nube:** `healthCheckPath: /api/health`, `LEGACY_CLIMA_BASE_URL=http://127.0.0.1:9977`, `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=60.0`, `OTEL_SDK_DISABLED=true` (sin javaagent OTel), `CORS_ALLOWED_ORIGINS=https://sol-not-found.netlify.app` y la sesión real `token.json` cargada vía Render Secret File (`/etc/secrets/token.json`) o `LEGACY_CLIMA_TOKEN_JSON` (nunca en Git).
+- **Entorno local (`docker-compose.yaml`):** Mantiene `backend` y `clima-legacy` en contenedores separados sobre red privada interna de Docker.
 
 ## Bot de Telegram
 

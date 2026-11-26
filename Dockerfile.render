@@ -1,0 +1,39 @@
+# Dockerfile dedicado para despliegue gratuito en Render (Web Service Free, 512 MB RAM).
+# Co-loca el binario clima-legacy en loopback (127.0.0.1:9977) dentro del mismo contenedor
+# que Spring Boot, garantizando aislamiento total de Internet sin requerir un Private Service pago.
+# Para desarrollo local y TP5 (Observabilidad), docker-compose.yaml continua usando
+# ./backend/Dockerfile y ./legacy-clima/Dockerfile como contenedores separados.
+
+FROM eclipse-temurin:21-jdk-jammy AS build
+WORKDIR /app
+
+COPY backend/.mvn/ .mvn
+COPY backend/mvnw backend/pom.xml ./
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw dependency:go-offline
+
+COPY backend/src ./src
+RUN ./mvnw clean package -DskipTests
+
+FROM eclipse-temurin:21-jre-jammy
+WORKDIR /app
+
+ENV TZ=America/Argentina/Buenos_Aires
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    gzip \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /app/target/*.jar /app/app.jar
+COPY legacy-clima/tacs-linux-amd64.gz /app/tacs-linux-amd64.gz
+COPY scripts/render-entrypoint.sh /app/render-entrypoint.sh
+
+RUN gzip -dc /app/tacs-linux-amd64.gz > /app/tacs-linux-amd64 \
+  && rm -f /app/tacs-linux-amd64.gz \
+  && sed -i 's/\r$//' /app/render-entrypoint.sh \
+  && chmod +x /app/tacs-linux-amd64 /app/render-entrypoint.sh
+
+# Solo se expone el puerto HTTP del backend ($PORT). El binario legacy escucha unicamente en 127.0.0.1:9977.
+EXPOSE 8080
+
+ENTRYPOINT ["/app/render-entrypoint.sh"]

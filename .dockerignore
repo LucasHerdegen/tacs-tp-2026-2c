@@ -1,0 +1,22 @@
+# Contexto Docker en la raiz del repositorio (usado por Dockerfile.render en Render).
+# Excluye secretos, binarios locales, frontend, docs y artefactos de build para mantener
+# la imagen liviana y sin credenciales embebidas.
+
+.git
+.github
+.idea
+.agents
+.env
+.env.*
+*.swp
+**/token.json
+legacy-clima/secrets/
+bin/
+correcciones/
+diagramas/
+docs/
+frontend/
+observability/
+prompts/
+backend/target/
+backend/.env

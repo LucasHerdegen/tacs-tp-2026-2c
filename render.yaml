@@ -1,46 +1,34 @@
 services:
-  # Proveedor Legacy: Private Service (SIN URL publica; accesible solo en la red privada interna de Render)
-  - type: pserv
-    name: tacs-clima-legacy
-    runtime: docker
-    region: oregon
-    plan: starter
-    dockerfilePath: ./legacy-clima/Dockerfile
-    dockerContext: ./legacy-clima
-    envVars:
-      - key: PORT
-        value: "9978"
-      # Inyectar la sesion OAuth real obtenida localmente (nunca versionar en Git).
-      # Puede omitirse si se carga un Render Secret File llamado "token.json" (montado en /etc/secrets/token.json).
-      - key: LEGACY_CLIMA_TOKEN_JSON
-        sync: false
-
-  # Backend API REST + Bot de Telegram: unico servicio backend expuesto a Internet
+  # Backend API REST + Bot de Telegram + clima-legacy co-locado en loopback (127.0.0.1:9977).
+  # En Render Free los Private Services (type: pserv) no tienen tier gratuito (arrancan en Starter $7/mes).
+  # Dockerfile.render corre tacs-linux-amd64 supervisado unicamente en loopback dentro del mismo contenedor,
+  # garantizando cero exposicion publica del binario legacy en el plan Free ($0/mes).
   - type: web
     name: tacs-backend
     runtime: docker
     region: oregon
-    plan: starter
-    dockerfilePath: ./backend/Dockerfile
-    dockerContext: ./backend
+    plan: free
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
     healthCheckPath: /api/health
     envVars:
       - key: APP_TIMEZONE
         value: America/Argentina/Buenos_Aires
       - key: TZ
         value: America/Argentina/Buenos_Aires
-      # Sin OTel Collector desplegado en Render, deshabilitar el SDK del javaagent evita intentos fallidos OTLP y reduce RAM
+      # Sin OTel Collector desplegado en Render, deshabilitar el SDK evita sobrecarga innecesaria
       - key: OTEL_SDK_DISABLED
         value: "true"
-      # Acota el heap de la JVM para evitar OOM Kill en contenedores de 512 MB
+      # Acota el heap de la JVM para compartir de forma segura los 512 MB del tier Free junto al binario Go (~25 MB)
       - key: JAVA_TOOL_OPTIONS
-        value: "-XX:MaxRAMPercentage=75.0"
-      # Resuelve host:port por DNS privado de Render; LegacyClimaConfig antepone http:// automaticamente
+        value: "-XX:MaxRAMPercentage=60.0"
+      # El binario legacy corre co-locado escuchando unicamente en loopback (127.0.0.1:9977), nunca expuesto a Internet
       - key: LEGACY_CLIMA_BASE_URL
-        fromService:
-          type: pserv
-          name: tacs-clima-legacy
-          property: hostport
+        value: "http://127.0.0.1:9977"
+      # Sesion OAuth real obtenida localmente (nunca versionar en Git).
+      # Puede omitirse si se carga un Render Secret File llamado "token.json" (montado en /etc/secrets/token.json).
+      - key: LEGACY_CLIMA_TOKEN_JSON
+        sync: false
       - key: MONGODB_URI
         sync: false
       - key: JWT_SECRET
@@ -60,7 +48,7 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
 
-  # Frontend SPA: Static Site servido por CDN HTTPS
+  # Frontend SPA (opcional en Render; en el despliegue productivo actual corre en Netlify: https://sol-not-found.netlify.app)
   - type: web
     name: tacs-frontend
     runtime: static
@@ -72,6 +60,6 @@ services:
         source: /*
         destination: /index.html
     envVars:
-      # URL HTTPS publica de tacs-backend sin barra final (ej. https://tacs-backend.onrender.com)
+      # URL HTTPS publica del backend sin barra final (ej. https://tacs-tp-2026-2c.onrender.com)
       - key: VITE_API_URL
         sync: false
