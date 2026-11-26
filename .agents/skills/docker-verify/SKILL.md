@@ -32,18 +32,20 @@ Garantizar que los **8 servicios** definidos en `docker-compose.yaml` (`mongodb`
    docker compose up -d --build
    ```
 
-4. **Espera y verificación de estado:**
-   Aguardá ~15–20 segundos a que inicien `mongodb` (`service_healthy`), `clima-legacy` y Spring Boot (`backend`), luego verificá:
+4. **Espera y verificación automatizada de estado:**
+   Aguardá ~15–20 segundos a que inicien `mongodb` (`service_healthy`), `clima-legacy` y Spring Boot (`backend`), y ejecutá:
    ```powershell
+   node .agents/skills/docker-verify/scripts/check-stack-health.mjs
    docker compose ps
    ```
-   Todos los servicios deben figurar `Up` / `running` (y `healthy` en `mongodb` y `clima-legacy`).
+   Los 8 servicios deben responder `OK` / `Up` (`healthy` en `mongodb` y `clima-legacy`, sin puertos publicados al host en `clima-legacy`).
 
 5. **Comprobación funcional básica por servicio:**
    - **Frontend:** `http://localhost:80` responde HTTP `200`.
-   - **Backend:** `http://localhost:${BACKEND_PORT:-8080}/v3/api-docs` o `/actuator/health` responde correctamente.
+   - **Backend:** `http://localhost:${BACKEND_PORT:-8080}/api/health` y `/v3/api-docs` responden `200 OK`.
    - **Clima Legacy (`clima-legacy`):** Debe permanecer **sin puertos publicados al host**; verificá vía logs (`docker compose logs --tail=30 clima-legacy`) que restauró la sesión real (`session restored`), levantó `socat` en `:9978` y el supervisor de `/app/tacs-linux-amd64`.
-   - **Observabilidad:** `jaeger` (`:16686`), `prometheus` (`:9090`), `grafana` (`:3000`).
+   - **Observabilidad:** `otel-collector` (`:8889/metrics`), `jaeger` (`:16686`), `prometheus` (`:9090`), `grafana` (`:3000`).
+   - *(Si se modificó `Dockerfile.render` o `scripts/render-entrypoint.sh`, validar también `docker build -f Dockerfile.render -t tacs-render-test .`).*
 
 6. **Diagnóstico de fallos:**
    Si algún contenedor está en `Restarting` o `Exited`, inspeccioná sus logs:

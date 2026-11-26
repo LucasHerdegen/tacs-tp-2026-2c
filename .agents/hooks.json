@@ -7,5 +7,63 @@
         "timeout": 5
       }
     ]
+  },
+  "tacs-command-safety": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/command-safety-guard.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "tacs-file-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/file-guard.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "tacs-code-audit": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/code-quality-audit.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./hooks/inject-audit-feedback.mjs",
+        "timeout": 10
+      }
+    ]
+  },
+  "tacs-verify-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/verify-before-stop.mjs",
+        "timeout": 10
+      }
+    ]
   }
 }

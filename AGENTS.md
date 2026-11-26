@@ -23,7 +23,7 @@ Este repositorio implementa una plataforma para organizar actividades grupales, 
 - `bin/` *(local, ignorado en Git)* — Binarios originales del proveedor de clima legacy provistos por la cátedra.
 - `docker-compose.yaml`, `render.yaml` y `.env.example` — Definición del stack local de 8 servicios (`mongodb`, `clima-legacy`, `jaeger`, `otel-collector`, `prometheus`, `grafana`, `backend`, `frontend`) y Blueprint de despliegue en la nube (Render).
 - `.github/workflows/ci.yml` — Pipeline de CI para compilar/testear backend (con `mongo:6`) y lint/build de frontend.
-- `.agents/` — Configuración del harness: skills en `.agents/skills/` y hooks de ciclo de vida en `.agents/hooks.json`.
+- `.agents/` — Configuración del harness: skills en `.agents/skills/`, matriz de casos de uso en `.agents/references/use-cases-matrix.md` y hooks de ciclo de vida en `.agents/hooks.json` (`SessionStart`, `PreToolUse` seguridad/secretos, `PostToolUse`/`PreInvocation` auditoría de código y `Stop` verify-gate).
 
 ## Comandos de Verificación Rápida
 
@@ -44,5 +44,8 @@ Este repositorio implementa una plataforma para organizar actividades grupales, 
 - `verify-build` — Verificación integral de Backend (compilación, Spotless, tests) y Frontend (ESLint, TypeScript, Vite build).
 - `feature-testing` — Diseño y ejecución de pruebas por comportamiento en backend y frontend.
 - `implementation-plan` — Confección de plan técnico previo para features grandes, integraciones complejas o cambios arquitectónicos.
-- `docker-verify` — Validación del stack completo definido en `docker-compose.yaml`.
+- `docker-verify` — Validación del stack completo definido en `docker-compose.yaml` (incluye `scripts/check-stack-health.mjs`).
 - `observability-verify` — Verificación end-to-end de trazas, métricas y pruebas de carga OpenTelemetry (Jaeger, Prometheus, Grafana).
+- `flow-qa-auditor` — Auditoría QA estricta (modo solo lectura) de cualquier caso de uso, pantalla o flujo en Nube (Netlify + Render) o Local, con verificación de happy path + F5, validaciones front+back, RBAC 401/403, UI/UX y salud de backend.
+- `e2e-flows-verification` — Recorrido estructurado caso de uso por caso de uso del enunciado (US 1–14, Entrega 4, seguridad y TP5) apoyado en `.agents/references/use-cases-matrix.md`.
+- `security-audit` — Auditoría de higiene de secretos (`scripts/scan-secrets.mjs`), RBAC (`401`/`403`), aislamiento de `clima-legacy`, CORS y vinculación segura de Telegram.
