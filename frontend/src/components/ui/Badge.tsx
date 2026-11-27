@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type BadgeVariant = 'success' | 'warning' | 'error' | 'info' | 'neutral';
+export type BadgeVariant = 'success' | 'warning' | 'error' | 'info' | 'neutral' | 'purple';
 
 interface BadgeProps {
   variant: BadgeVariant;
@@ -8,28 +8,18 @@ interface BadgeProps {
   className?: string;
 }
 
-export const Badge: React.FC<BadgeProps> = ({ variant, children, className = '' }) => {
-  let colorClass = '';
-  switch (variant) {
-    case 'success':
-      colorClass = 'badge-success';
-      break;
-    case 'warning':
-      colorClass = 'badge-warning';
-      break;
-    case 'error':
-      colorClass = 'bg-red-100 text-red-800'; // Or create badge-danger in CSS
-      break;
-    case 'info':
-      colorClass = 'bg-indigo-100 text-indigo-800';
-      break;
-    case 'neutral':
-      colorClass = 'bg-gray-100 text-gray-700';
-      break;
-  }
+const VARIANT_CLASSES: Record<BadgeVariant, string> = {
+  success: 'badge-success',
+  warning: 'badge-warning',
+  error: 'badge-error',
+  info: 'badge-info',
+  purple: 'badge-purple',
+  neutral: 'badge-neutral',
+};
 
+export const Badge: React.FC<BadgeProps> = ({ variant, children, className = '' }) => {
   return (
-    <span className={`badge ${colorClass} ${className}`}>
+    <span className={`badge ${VARIANT_CLASSES[variant]} ${className}`.trim()}>
       {children}
     </span>
   );

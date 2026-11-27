@@ -1,16 +1,25 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '../authContext';
+
+function SessionLoader() {
+  return (
+    <div className="flex min-h-64 flex-col items-center justify-center gap-3" role="status">
+      <Loader2
+        className="h-7 w-7 text-indigo-600 animate-spin motion-reduce:animate-none"
+        aria-hidden="true"
+      />
+      <span className="text-sm font-medium text-slate-500">Verificando sesión…</span>
+    </div>
+  );
+}
 
 export function RequireAuth() {
   const { status } = useAuth();
   const location = useLocation();
 
   if (status === 'loading') {
-    return (
-      <div className="flex min-h-64 items-center justify-center" role="status">
-        <span className="text-sm font-medium text-gray-500">Cargando sesión…</span>
-      </div>
-    );
+    return <SessionLoader />;
   }
 
   if (status === 'anonymous') {
@@ -24,11 +33,7 @@ export function RequireAdmin() {
   const { status, user } = useAuth();
 
   if (status === 'loading') {
-    return (
-      <div className="flex min-h-64 items-center justify-center" role="status">
-        <span className="text-sm font-medium text-gray-500">Cargando sesión…</span>
-      </div>
-    );
+    return <SessionLoader />;
   }
 
   if (user?.rol !== 'ADMIN') {

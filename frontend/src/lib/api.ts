@@ -1,5 +1,24 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? '';
 
+const SLOW_REQUEST_THRESHOLD_MS = 5000;
+const activeSlowRequests = new Set<symbol>();
+const slowListeners = new Set<() => void>();
+
+function notifySlowListeners() {
+  slowListeners.forEach((listener) => listener());
+}
+
+export function subscribeSlowRequest(listener: () => void): () => void {
+  slowListeners.add(listener);
+  return () => {
+    slowListeners.delete(listener);
+  };
+}
+
+export function getIsSlowRequestSnapshot(): boolean {
+  return activeSlowRequests.size > 0;
+}
+
 export class ApiError extends Error {
   public readonly status: number;
   public readonly fieldErrors?: Record<string, string>;
@@ -187,54 +206,70 @@ export async function apiRequest<T>(
   path: string,
   { token, headers, ...options }: ApiRequestOptions = {},
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-  });
+  const requestId = Symbol(path);
+  let markedSlow = false;
+  const slowTimer = window.setTimeout(() => {
+    markedSlow = true;
+    activeSlowRequests.add(requestId);
+    notifySlowListeners();
+  }, SLOW_REQUEST_THRESHOLD_MS);
 
-  const contentType = response.headers.get('content-type') ?? '';
-  let body: unknown = null;
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers: {
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+    });
 
-  if (response.status !== 204) {
-    // Acepta 'application/json', 'application/problem+json', o cualquier subtipo json
-    const isJson = contentType.includes('json');
-    if (isJson) {
-      try {
-        body = await response.json();
-      } catch {
-        body = await response.text();
-      }
-    } else {
-      const text = await response.text();
-      const trimmed = text.trim();
-      if (
-        (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
-        (trimmed.startsWith('[') && trimmed.endsWith(']'))
-      ) {
+    const contentType = response.headers.get('content-type') ?? '';
+    let body: unknown = null;
+
+    if (response.status !== 204) {
+      // Acepta 'application/json', 'application/problem+json', o cualquier subtipo json
+      const isJson = contentType.includes('json');
+      if (isJson) {
         try {
-          body = JSON.parse(trimmed);
+          body = await response.json();
         } catch {
-          body = text;
+          body = await response.text();
         }
       } else {
-        body = text;
+        const text = await response.text();
+        const trimmed = text.trim();
+        if (
+          (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+          (trimmed.startsWith('[') && trimmed.endsWith(']'))
+        ) {
+          try {
+            body = JSON.parse(trimmed);
+          } catch {
+            body = text;
+          }
+        } else {
+          body = text;
+        }
       }
     }
-  }
 
-  if (!response.ok) {
-    const fieldErrors = extractFieldErrors(body);
-    throw new ApiError(
-      extractErrorMessage(body, response.status),
-      response.status,
-      fieldErrors,
-      body,
-    );
-  }
+    if (!response.ok) {
+      const fieldErrors = extractFieldErrors(body);
+      throw new ApiError(
+        extractErrorMessage(body, response.status),
+        response.status,
+        fieldErrors,
+        body,
+      );
+    }
 
-  return body as T;
+    return body as T;
+  } finally {
+    window.clearTimeout(slowTimer);
+    if (markedSlow) {
+      activeSlowRequests.delete(requestId);
+      notifySlowListeners();
+    }
+  }
 }

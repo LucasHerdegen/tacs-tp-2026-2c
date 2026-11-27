@@ -1,7 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Ban,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  CloudSun,
+  Droplets,
+  Home as HomeIcon,
+  Sparkles,
+  Thermometer,
+  Trees,
+  Wind,
+} from 'lucide-react';
 import { Card, CardBody } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { FormField } from '../../../components/ui/FormField';
+import { Skeleton } from '../../../components/ui/Skeleton';
+import { useToast } from '../../../components/ui/toastContext';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import type { ConfigurarCondiciones, TipoActividad } from '../types';
 import { ApiError } from '../../../lib/api';
@@ -27,7 +46,7 @@ const PRESETS_POR_TIPO: Record<TipoActividad, WeatherPreset> = {
   AIRE_LIBRE: {
     nombre: 'Aire Libre',
     descripcion: 'Eventos al aire libre (ej: fútbol, running, picnic). Tolerancia baja a lluvia y viento moderado.',
-    badge: '🌳 AIRE LIBRE',
+    badge: 'AIRE LIBRE',
     horasAnticipacion: 24,
     diasReprogramacion: 3,
     horaInicio: 10,
@@ -40,7 +59,7 @@ const PRESETS_POR_TIPO: Record<TipoActividad, WeatherPreset> = {
   TECHADA: {
     nombre: 'Techada / Interior',
     descripcion: 'Espacios cerrados (ej: gimnasio, cancha cubierta). La lluvia no afecta el evento y el viento no tiene restricción.',
-    badge: '🏠 TECHADA',
+    badge: 'TECHADA',
     horasAnticipacion: 12,
     diasReprogramacion: 3,
     horaInicio: 10,
@@ -53,7 +72,7 @@ const PRESETS_POR_TIPO: Record<TipoActividad, WeatherPreset> = {
   MIXTA: {
     nombre: 'Mixta',
     descripcion: 'Espacios semicubiertos o con áreas combinadas. Tolerancia intermedia a lluvia y viento.',
-    badge: '⛅ MIXTA',
+    badge: 'MIXTA',
     horasAnticipacion: 24,
     diasReprogramacion: 3,
     horaInicio: 10,
@@ -65,18 +84,39 @@ const PRESETS_POR_TIPO: Record<TipoActividad, WeatherPreset> = {
   },
 };
 
+function renderPresetIcon(tipo: TipoActividad) {
+  switch (tipo) {
+    case 'AIRE_LIBRE':
+      return <Trees className="h-4 w-4 text-emerald-600" aria-hidden="true" />;
+    case 'TECHADA':
+      return <HomeIcon className="h-4 w-4 text-indigo-600" aria-hidden="true" />;
+    case 'MIXTA':
+      return <CloudSun className="h-4 w-4 text-amber-600" aria-hidden="true" />;
+  }
+}
+
+const FIELD_ID_MAP: Record<string, string> = {
+  horasAnticipacion: 'wc-horas-anticipacion',
+  maxProbabilidadLluvia: 'wc-max-lluvia',
+  maxViento: 'wc-max-viento',
+  minTemperatura: 'wc-min-temp',
+  maxTemperatura: 'wc-max-temp',
+  diasReprogramacion: 'wc-dias-reprogramacion',
+  horaInicio: 'wc-hora-inicio',
+  horaFinal: 'wc-hora-final',
+};
+
 export const WeatherConfig: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   useDocumentTitle('Configuración de Clima');
 
-  // Metadata de la actividad
   const [tipoActividad, setTipoActividad] = useState<TipoActividad | null>(null);
   const [duracionEstimada, setDuracionEstimada] = useState<number>(0);
   const [actividadTitulo, setActividadTitulo] = useState<string>('');
 
-  // Valores de formulario con soporte de valor vacío (number | '')
   const [horasAnticipacion, setHorasAnticipacion] = useState<number | ''>(24);
   const [diasReprogramacion, setDiasReprogramacion] = useState<number | ''>(3);
   const [horaInicio, setHoraInicio] = useState<number | ''>(12);
@@ -109,7 +149,7 @@ export const WeatherConfig: React.FC = () => {
         if (!actividad) {
           setMessage({
             type: 'error',
-            text: 'No se encontró la actividad.'
+            text: 'No se encontró la actividad.',
           });
           return;
         }
@@ -144,20 +184,19 @@ export const WeatherConfig: React.FC = () => {
             setMaxProbabilidadLluvia(actividad.reglasClima.maxProbabilidadLluvia);
           }
           setMinTemperatura(
-            actividad.reglasClima.minTemperatura != null ? actividad.reglasClima.minTemperatura : ''
+            actividad.reglasClima.minTemperatura != null ? actividad.reglasClima.minTemperatura : '',
           );
           setMaxTemperatura(
             actividad.reglasClima.maxTemperatura != null
               ? actividad.reglasClima.maxTemperatura
-              : ''
+              : '',
           );
           setMaxViento(
             actividad.reglasClima.maxViento != null
               ? actividad.reglasClima.maxViento
-              : ''
+              : '',
           );
         } else {
-          // Si no tiene reglas climáticas previas, dejar opcionales vacías ('No definido')
           setMinTemperatura('');
           setMaxTemperatura('');
           setMaxViento('');
@@ -168,18 +207,18 @@ export const WeatherConfig: React.FC = () => {
           text:
             err instanceof ApiError
               ? err.message
-              : 'Error al cargar la configuración del clima.'
+              : 'Error al cargar la configuración del clima.',
         });
       } finally {
         setIsLoading(false);
       }
     };
 
-    cargarConfiguracion();
+    void cargarConfiguracion();
   }, [id, token, user]);
 
   const clearFieldError = (name: string) => {
-    setFieldErrors(prev => {
+    setFieldErrors((prev) => {
       if (!prev[name]) return prev;
       const next = { ...prev };
       delete next[name];
@@ -196,7 +235,7 @@ export const WeatherConfig: React.FC = () => {
 
     let hInicio = preset.horaInicio;
     let hFinal = preset.horaFinal;
-    if (duracionEstimada > 0 && (hFinal - hInicio) < duracionEstimada) {
+    if (duracionEstimada > 0 && hFinal - hInicio < duracionEstimada) {
       hFinal = Math.min(23, hInicio + duracionEstimada);
       if (hFinal - hInicio < duracionEstimada) {
         hInicio = Math.max(0, hFinal - duracionEstimada);
@@ -211,31 +250,28 @@ export const WeatherConfig: React.FC = () => {
     setMaxTemperatura(preset.maxTemperatura);
 
     setFieldErrors({});
-    setMessage({
-      type: 'success',
-      text: `Se cargaron los valores sugeridos para "${preset.nombre}". Podés revisarlos o ajustarlos antes de guardar.`
-    });
+    const texto = `Se cargaron los valores sugeridos para "${preset.nombre}". Revisalos antes de guardar.`;
+    setMessage({ type: 'success', text: texto });
+    showToast({ type: 'info', title: `Plantilla "${preset.nombre}" aplicada` });
   };
 
-  const handleNumberChange = (
-    setter: (val: number | '') => void,
-    fieldName: string
-  ) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value;
-    if (raw === '') {
-      setter('');
-    } else {
-      const num = Number(raw);
-      setter(isNaN(num) ? '' : num);
-    }
-    clearFieldError(fieldName);
-    if (message) setMessage(null);
-  };
+  const handleNumberChange =
+    (setter: (val: number | '') => void, fieldName: string) =>
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const raw = e.target.value;
+      if (raw === '') {
+        setter('');
+      } else {
+        const num = Number(raw);
+        setter(isNaN(num) ? '' : num);
+      }
+      clearFieldError(fieldName);
+      if (message) setMessage(null);
+    };
 
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
 
-    // 1. Horas de anticipación
     if (horasAnticipacion === '') {
       errors.horasAnticipacion = 'Las horas de anticipación son requeridas.';
     } else if (!Number.isInteger(Number(horasAnticipacion))) {
@@ -246,7 +282,6 @@ export const WeatherConfig: React.FC = () => {
       errors.horasAnticipacion = 'Las horas de anticipación no pueden superar las 72 horas (3 días).';
     }
 
-    // 2. Días de reprogramación (Plan de WeatherAPI admite hasta 3 días)
     if (diasReprogramacion === '') {
       errors.diasReprogramacion = 'El rango máximo de días es requerido.';
     } else if (!Number.isInteger(Number(diasReprogramacion))) {
@@ -257,7 +292,6 @@ export const WeatherConfig: React.FC = () => {
       errors.diasReprogramacion = 'El rango de reprogramación no puede superar los 3 días (límite del pronóstico meteorológico).';
     }
 
-    // 3. Franja horaria de reprogramación y validación con duración estimada
     if (horaInicio === '') {
       errors.horaInicio = 'La hora de inicio es requerida.';
     } else if (!Number.isInteger(Number(horaInicio)) || Number(horaInicio) < 0 || Number(horaInicio) > 23) {
@@ -281,14 +315,12 @@ export const WeatherConfig: React.FC = () => {
       }
     }
 
-    // 4. Probabilidad de lluvia
     if (maxProbabilidadLluvia === '') {
       errors.maxProbabilidadLluvia = 'La probabilidad máxima de lluvia es requerida.';
     } else if (Number(maxProbabilidadLluvia) < 0 || Number(maxProbabilidadLluvia) > 100) {
       errors.maxProbabilidadLluvia = 'La probabilidad de lluvia debe ser un porcentaje entre 0% y 100%.';
     }
 
-    // 5. Viento máximo (opcional)
     if (maxViento !== '') {
       if (Number(maxViento) < 0) {
         errors.maxViento = 'El viento máximo no puede ser negativo.';
@@ -297,7 +329,6 @@ export const WeatherConfig: React.FC = () => {
       }
     }
 
-    // 6. Temperaturas (opcionales)
     if (minTemperatura !== '') {
       if (Number(minTemperatura) < -30 || Number(minTemperatura) > 60) {
         errors.minTemperatura = 'La temperatura mínima debe estar entre -30°C y 60°C.';
@@ -317,11 +348,18 @@ export const WeatherConfig: React.FC = () => {
     }
 
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) {
+    const firstKey = Object.keys(errors)[0];
+    if (firstKey) {
       setMessage({
         type: 'error',
-        text: 'Por favor, revisá los campos del formulario marcados con errores.'
+        text: 'Por favor, revisá los campos del formulario marcados con errores.',
       });
+      const targetId = FIELD_ID_MAP[firstKey];
+      if (targetId) {
+        window.requestAnimationFrame(() => {
+          document.getElementById(targetId)?.focus();
+        });
+      }
       return false;
     }
     return true;
@@ -342,7 +380,7 @@ export const WeatherConfig: React.FC = () => {
     if (!token) {
       setMessage({
         type: 'error',
-        text: 'No estás autenticado.'
+        text: 'No estás autenticado.',
       });
       setIsSubmitting(false);
       setShowConfirmModal(false);
@@ -354,14 +392,14 @@ export const WeatherConfig: React.FC = () => {
       rangoReprogramacion: {
         dias: Number(diasReprogramacion),
         horaInicio: Number(horaInicio),
-        horaFinal: Number(horaFinal)
+        horaFinal: Number(horaFinal),
       },
       reglasClima: {
         maxProbabilidadLluvia: Number(maxProbabilidadLluvia),
         minTemperatura: minTemperatura !== '' ? Number(minTemperatura) : null,
         maxTemperatura: maxTemperatura !== '' ? Number(maxTemperatura) : null,
-        maxViento: maxViento !== '' ? Number(maxViento) : null
-      }
+        maxViento: maxViento !== '' ? Number(maxViento) : null,
+      },
     };
 
     try {
@@ -373,21 +411,20 @@ export const WeatherConfig: React.FC = () => {
           successMessage: '¡Configuración de clima guardada exitosamente!',
         },
       });
-
     } catch (err) {
       setShowConfirmModal(false);
       if (err instanceof ApiError) {
         if (err.fieldErrors) {
-          setFieldErrors(prev => ({ ...prev, ...err.fieldErrors }));
+          setFieldErrors((prev) => ({ ...prev, ...err.fieldErrors }));
         }
         setMessage({
           type: 'error',
-          text: err.message || 'Error al guardar la configuración del clima.'
+          text: err.message || 'Error al guardar la configuración del clima.',
         });
       } else {
         setMessage({
           type: 'error',
-          text: 'Error inesperado al guardar la configuración del clima.'
+          text: 'Error inesperado al guardar la configuración del clima.',
         });
       }
     } finally {
@@ -397,29 +434,17 @@ export const WeatherConfig: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div>
-          <Link
-            to={`/activities/${id}`}
-            className="text-sm font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 mb-2"
-          >
-            ← Volver al detalle
-          </Link>
-
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            ⛅ Configurar Monitoreo de Clima
-          </h1>
-
-          <p className="text-gray-600 text-sm mt-1">
-            Habilitá el chequeo periódico del clima y reglas de reprogramación para la actividad.
-          </p>
-        </div>
-
+      <div className="max-w-3xl mx-auto space-y-6" role="status" aria-label="Cargando configuración de clima">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-8 w-72" />
         <Card>
-          <CardBody>
-            <p className="text-sm text-gray-600">
-              Cargando configuración...
-            </p>
+          <CardBody className="space-y-4">
+            <Skeleton className="h-10 w-64" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+            <Skeleton className="h-32 w-full rounded-xl" />
           </CardBody>
         </Card>
       </div>
@@ -432,13 +457,15 @@ export const WeatherConfig: React.FC = () => {
         <div>
           <Link
             to={`/activities/${id}`}
-            className="text-sm font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 mb-2"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 hover:text-indigo-800 mb-2"
           >
-            ← Volver al detalle
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Volver al detalle</span>
           </Link>
 
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            ⛅ Configurar Monitoreo de Clima
+          <h1 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+            <CloudSun className="h-6 w-6 text-indigo-600" aria-hidden="true" />
+            <span>Configurar Monitoreo de Clima</span>
           </h1>
         </div>
 
@@ -446,9 +473,9 @@ export const WeatherConfig: React.FC = () => {
           <CardBody className="space-y-4">
             <div
               role="alert"
-              className="p-4 bg-red-50 border border-red-200 text-red-800 rounded-xl text-sm font-medium flex items-center gap-2"
+              className="p-4 bg-rose-50 border border-rose-200 text-rose-900 rounded-xl text-sm font-medium flex items-center gap-2.5"
             >
-              <span>🚫</span>
+              <Ban className="h-5 w-5 text-rose-600 shrink-0" aria-hidden="true" />
               <span>Solo el organizador puede configurar el monitoreo climático de esta actividad.</span>
             </div>
             <Link to={`/activities/${id}`} className="btn btn-secondary">
@@ -465,373 +492,386 @@ export const WeatherConfig: React.FC = () => {
       <div>
         <Link
           to={`/activities/${id}`}
-          className="text-sm font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 mb-2"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 hover:text-indigo-800 mb-2"
         >
-          ← Volver al detalle
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Volver al detalle</span>
         </Link>
 
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          ⛅ Configurar Monitoreo de Clima
+        <h1 className="text-3xl font-extrabold text-slate-900 flex items-center gap-2.5">
+          <CloudSun className="h-7 w-7 text-indigo-600 shrink-0" aria-hidden="true" />
+          <span>Configurar Monitoreo de Clima</span>
         </h1>
 
-        <p className="text-gray-600 text-sm mt-1">
-          Habilitá el chequeo periódico del clima y reglas de reprogramación para la actividad.
+        <p className="text-slate-600 text-sm mt-1">
+          Habilitá el chequeo periódico del pronóstico y las reglas de reprogramación para{' '}
+          {actividadTitulo ? <strong className="text-slate-800">{actividadTitulo}</strong> : 'la actividad'}.
         </p>
       </div>
 
       {message && (
-        <div className={`p-4 border rounded-xl text-sm font-medium flex items-center gap-2 ${
-          message.type === 'success'
-            ? 'bg-green-50 border-green-200 text-green-800'
-            : 'bg-red-50 border-red-200 text-red-800'
-        }`}>
-          <span>{message.type === 'success' ? '✅' : '⚠️'}</span> {message.text}
+        <div
+          role={message.type === 'error' ? 'alert' : 'status'}
+          className={`p-4 border rounded-2xl text-sm font-medium flex items-center gap-2.5 ${
+            message.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-rose-50 border-rose-200 text-rose-900'
+          }`}
+        >
+          {message.type === 'success' ? (
+            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertCircle className="h-5 w-5 text-rose-600 shrink-0" aria-hidden="true" />
+          )}
+          <span>{message.text}</span>
         </div>
       )}
 
-      {/* Banner de Plantilla Sugerida según Tipo de Actividad */}
+      {/* Banner de Plantilla Sugerida */}
       {tipoActividad && PRESETS_POR_TIPO[tipoActividad] && (
-        <div className="bg-indigo-50/70 border border-indigo-200/90 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="text-xl">⚡</span>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-100/90 px-2.5 py-0.5 rounded-full">
-                {PRESETS_POR_TIPO[tipoActividad].badge}
+        <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-2xs">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-800 bg-white border border-indigo-200 px-2.5 py-0.5 rounded-full">
+                {renderPresetIcon(tipoActividad)}
+                <span>{PRESETS_POR_TIPO[tipoActividad].badge}</span>
               </span>
-              <h3 className="text-sm font-bold text-gray-900">
+              <h2 className="text-sm font-bold text-slate-900">
                 Plantilla sugerida según tipo de actividad
-              </h3>
+              </h2>
             </div>
-            <p className="text-xs text-gray-600 max-w-xl">
+            <p className="text-xs text-slate-600 max-w-xl">
               {PRESETS_POR_TIPO[tipoActividad].descripcion}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => handleApplyPreset(tipoActividad)}
-              className="text-xs py-2 px-3.5 bg-white hover:bg-indigo-50 border-indigo-300 text-indigo-700 font-semibold cursor-pointer shadow-xs"
-            >
-              Cargar sugeridos para {PRESETS_POR_TIPO[tipoActividad].nombre}
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => handleApplyPreset(tipoActividad)}
+            className="border-indigo-300 text-indigo-700 hover:bg-indigo-50 shrink-0"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Cargar sugeridos ({PRESETS_POR_TIPO[tipoActividad].nombre})</span>
+          </Button>
         </div>
       )}
 
       <form onSubmit={handleOpenConfirm} noValidate>
         <Card>
           <CardBody className="space-y-8">
-
             {/* Anticipación del Aviso */}
-            <div>
-              <h3 className="text-md font-bold text-gray-900 mb-3 border-b pb-1">
-                ⏱️ Anticipación del Aviso
-              </h3>
+            <section className="space-y-4">
+              <h2 className="text-base font-bold text-slate-900 pb-2 border-b border-slate-100 flex items-center gap-2">
+                <Clock className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                <span>Anticipación del Aviso</span>
+              </h2>
 
-              <div>
-                <label className="label-text">
-                  Horas de anticipación para chequear el clima *
-                </label>
-
-                <input
-                  type="number"
-                  name="horasAnticipacion"
-                  min="1"
-                  max="72"
-                  value={horasAnticipacion}
-                  onChange={handleNumberChange(setHorasAnticipacion, 'horasAnticipacion')}
-                  className={`input-field max-w-xs ${fieldErrors.horasAnticipacion ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : ''}`}
-                />
-                {fieldErrors.horasAnticipacion && (
-                  <p className="mt-1 text-xs text-red-600 font-medium">⚠️ {fieldErrors.horasAnticipacion}</p>
-                )}
-
-                <p className="text-xs text-gray-500 mt-1">
-                  Con cuántas horas de anticipación se te avisará si el clima va a estar mal (entre 1 y 72 hs).
-                </p>
+              <div className="max-w-sm">
+                <FormField
+                  id="wc-horas-anticipacion"
+                  label="Horas de anticipación para chequear el clima"
+                  required
+                  hint="Con cuántas horas de anticipación se te avisará si el clima va a estar mal (1 a 72 hs)."
+                  error={fieldErrors.horasAnticipacion}
+                >
+                  {(inputProps) => (
+                    <input
+                      {...inputProps}
+                      type="number"
+                      name="horasAnticipacion"
+                      min="1"
+                      max="72"
+                      value={horasAnticipacion}
+                      onChange={handleNumberChange(setHorasAnticipacion, 'horasAnticipacion')}
+                      className={`input-field ${fieldErrors.horasAnticipacion ? 'input-field-error' : ''}`}
+                      required
+                    />
+                  )}
+                </FormField>
               </div>
-            </div>
+            </section>
 
             {/* Condiciones Climáticas Aceptables */}
-            <div>
-              <h3 className="text-md font-bold text-gray-900 mb-3 border-b pb-1">
-                🌡️ Condiciones Climáticas Aceptables
-              </h3>
+            <section className="space-y-4">
+              <h2 className="text-base font-bold text-slate-900 pb-2 border-b border-slate-100 flex items-center gap-2">
+                <Thermometer className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                <span>Condiciones Climáticas Aceptables</span>
+              </h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-                {/* Probabilidad Máxima de Lluvia */}
-                <div>
-                  <label className="label-text">
-                    Probabilidad Máxima de Lluvia (%) *
-                  </label>
-
-                  <input
-                    type="number"
-                    name="maxProbabilidadLluvia"
-                    min="0"
-                    max="100"
-                    value={maxProbabilidadLluvia}
-                    onChange={handleNumberChange(setMaxProbabilidadLluvia, 'maxProbabilidadLluvia')}
-                    className={`input-field ${fieldErrors.maxProbabilidadLluvia ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : ''}`}
-                  />
-                  {fieldErrors.maxProbabilidadLluvia && (
-                    <p className="mt-1 text-xs text-red-600 font-medium">⚠️ {fieldErrors.maxProbabilidadLluvia}</p>
-                  )}
-                  <p className="text-xs text-gray-500 mt-1">
-                    Porcentaje máximo tolerado antes de sugerir reprogramación (0 a 100%).
-                  </p>
-
-                  {/* Referencia contextual de lluvia */}
-                  <div className="mt-2 text-xs bg-gray-50 border border-gray-200/80 rounded-lg p-2.5 text-gray-600">
-                    <p className="font-semibold text-gray-700 flex items-center gap-1 mb-1">
-                      <span>💧</span> Referencia de precipitaciones:
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 text-[11px]">
-                      <span className="text-emerald-700 font-medium">≤ 20%: Riesgo muy bajo</span>
-                      <span className="text-amber-700 font-medium">21% - 50%: Riesgo moderado</span>
-                      <span className="text-rose-700 font-medium">&gt; 50%: Lluvia probable</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Viento Máximo */}
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="label-text mb-0">
-                      Viento Máximo (km/h)
-                    </label>
-                    {maxViento === '' ? (
-                      <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">
-                        No definido
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setMaxViento('')}
-                        className="text-xs text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
-                      >
-                        Quitar límite
-                      </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {/* Lluvia */}
+                <div className="space-y-2">
+                  <FormField
+                    id="wc-max-lluvia"
+                    label="Probabilidad Máxima de Lluvia (%)"
+                    required
+                    hint="Porcentaje máximo tolerado antes de sugerir reprogramación (0 a 100%)."
+                    error={fieldErrors.maxProbabilidadLluvia}
+                  >
+                    {(inputProps) => (
+                      <input
+                        {...inputProps}
+                        type="number"
+                        name="maxProbabilidadLluvia"
+                        min="0"
+                        max="100"
+                        value={maxProbabilidadLluvia}
+                        onChange={handleNumberChange(setMaxProbabilidadLluvia, 'maxProbabilidadLluvia')}
+                        className={`input-field ${fieldErrors.maxProbabilidadLluvia ? 'input-field-error' : ''}`}
+                        required
+                      />
                     )}
-                  </div>
+                  </FormField>
 
-                  <input
-                    type="number"
-                    name="maxViento"
-                    min="0"
-                    max="150"
-                    value={maxViento}
-                    placeholder="No definido"
-                    onChange={handleNumberChange(setMaxViento, 'maxViento')}
-                    className={`input-field ${fieldErrors.maxViento ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : ''}`}
-                  />
-                  {fieldErrors.maxViento && (
-                    <p className="mt-1 text-xs text-red-600 font-medium">⚠️ {fieldErrors.maxViento}</p>
-                  )}
-                  <p className="text-xs text-gray-500 mt-1">
-                    Opcional. Dejá vacío si no querés límite de velocidad de viento.
-                  </p>
-
-                  {/* Referencia contextual de viento */}
-                  <div className="mt-2 text-xs bg-gray-50 border border-gray-200/80 rounded-lg p-2.5 text-gray-600">
-                    <p className="font-semibold text-gray-700 flex items-center gap-1 mb-1">
-                      <span>💨</span> Escala de intensidad de viento:
+                  <div className="text-xs bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-slate-600">
+                    <p className="font-semibold text-slate-700 flex items-center gap-1.5 mb-1">
+                      <Droplets className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
+                      <span>Referencia de precipitaciones</span>
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 text-[11px]">
-                      <span className="text-emerald-700 font-medium">&lt; 20 km/h: Brisa suave</span>
-                      <span className="text-amber-700 font-medium">20 - 45 km/h: Moderado</span>
-                      <span className="text-rose-700 font-medium">&gt; 45 km/h: Viento fuerte</span>
+                      <span className="text-emerald-700 font-medium">≤ 20%: Muy bajo</span>
+                      <span className="text-amber-700 font-medium">21–50%: Moderado</span>
+                      <span className="text-rose-700 font-medium">&gt; 50%: Probable</span>
                     </div>
                   </div>
                 </div>
 
-                {/* Temperatura Mínima Aceptable */}
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="label-text mb-0">
-                      Temperatura Mínima Aceptable (°C)
-                    </label>
-                    {minTemperatura === '' ? (
-                      <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">
+                {/* Viento */}
+                <div className="space-y-2">
+                  <FormField
+                    id="wc-max-viento"
+                    label="Viento Máximo (km/h)"
+                    hint="Opcional. Dejá vacío si no querés límite de velocidad de viento."
+                    error={fieldErrors.maxViento}
+                    headerRight={
+                      maxViento === '' ? (
+                        <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">
+                          No definido
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setMaxViento('')}
+                          className="text-xs text-indigo-600 hover:text-indigo-800 underline cursor-pointer font-medium"
+                        >
+                          Quitar límite
+                        </button>
+                      )
+                    }
+                  >
+                    {(inputProps) => (
+                      <input
+                        {...inputProps}
+                        type="number"
+                        name="maxViento"
+                        min="0"
+                        max="150"
+                        value={maxViento}
+                        placeholder="No definido"
+                        onChange={handleNumberChange(setMaxViento, 'maxViento')}
+                        className={`input-field ${fieldErrors.maxViento ? 'input-field-error' : ''}`}
+                      />
+                    )}
+                  </FormField>
+
+                  <div className="text-xs bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-slate-600">
+                    <p className="font-semibold text-slate-700 flex items-center gap-1.5 mb-1">
+                      <Wind className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                      <span>Escala de intensidad de viento</span>
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 text-[11px]">
+                      <span className="text-emerald-700 font-medium">&lt; 20 km/h: Brisa</span>
+                      <span className="text-amber-700 font-medium">20–45: Moderado</span>
+                      <span className="text-rose-700 font-medium">&gt; 45 km/h: Fuerte</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Temp Mínima */}
+                <FormField
+                  id="wc-min-temp"
+                  label="Temperatura Mínima Aceptable (°C)"
+                  hint="Opcional. Temperatura más baja tolerable para la actividad."
+                  error={fieldErrors.minTemperatura}
+                  headerRight={
+                    minTemperatura === '' ? (
+                      <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">
                         No definido
                       </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setMinTemperatura('')}
-                        className="text-xs text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                        className="text-xs text-indigo-600 hover:text-indigo-800 underline cursor-pointer font-medium"
                       >
                         Quitar límite
                       </button>
-                    )}
-                  </div>
-
-                  <input
-                    type="number"
-                    name="minTemperatura"
-                    min="-30"
-                    max="60"
-                    value={minTemperatura}
-                    placeholder="No definido"
-                    onChange={handleNumberChange(setMinTemperatura, 'minTemperatura')}
-                    className={`input-field ${fieldErrors.minTemperatura ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : ''}`}
-                  />
-                  {fieldErrors.minTemperatura && (
-                    <p className="mt-1 text-xs text-red-600 font-medium">⚠️ {fieldErrors.minTemperatura}</p>
+                    )
+                  }
+                >
+                  {(inputProps) => (
+                    <input
+                      {...inputProps}
+                      type="number"
+                      name="minTemperatura"
+                      min="-30"
+                      max="60"
+                      value={minTemperatura}
+                      placeholder="No definido"
+                      onChange={handleNumberChange(setMinTemperatura, 'minTemperatura')}
+                      className={`input-field ${fieldErrors.minTemperatura ? 'input-field-error' : ''}`}
+                    />
                   )}
-                  <p className="text-xs text-gray-500 mt-1">
-                    Opcional. Temperatura más baja tolerable para la actividad.
-                  </p>
-                </div>
+                </FormField>
 
-                {/* Temperatura Máxima Aceptable */}
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="label-text mb-0">
-                      Temperatura Máxima Aceptable (°C)
-                    </label>
-                    {maxTemperatura === '' ? (
-                      <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">
+                {/* Temp Máxima */}
+                <FormField
+                  id="wc-max-temp"
+                  label="Temperatura Máxima Aceptable (°C)"
+                  hint="Opcional. Temperatura más alta tolerable para la actividad."
+                  error={fieldErrors.maxTemperatura}
+                  headerRight={
+                    maxTemperatura === '' ? (
+                      <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">
                         No definido
                       </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setMaxTemperatura('')}
-                        className="text-xs text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                        className="text-xs text-indigo-600 hover:text-indigo-800 underline cursor-pointer font-medium"
                       >
                         Quitar límite
                       </button>
-                    )}
-                  </div>
-
-                  <input
-                    type="number"
-                    name="maxTemperatura"
-                    min="-30"
-                    max="60"
-                    value={maxTemperatura}
-                    placeholder="No definido"
-                    onChange={handleNumberChange(setMaxTemperatura, 'maxTemperatura')}
-                    className={`input-field ${fieldErrors.maxTemperatura ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : ''}`}
-                  />
-                  {fieldErrors.maxTemperatura && (
-                    <p className="mt-1 text-xs text-red-600 font-medium">⚠️ {fieldErrors.maxTemperatura}</p>
+                    )
+                  }
+                >
+                  {(inputProps) => (
+                    <input
+                      {...inputProps}
+                      type="number"
+                      name="maxTemperatura"
+                      min="-30"
+                      max="60"
+                      value={maxTemperatura}
+                      placeholder="No definido"
+                      onChange={handleNumberChange(setMaxTemperatura, 'maxTemperatura')}
+                      className={`input-field ${fieldErrors.maxTemperatura ? 'input-field-error' : ''}`}
+                    />
                   )}
-                  <p className="text-xs text-gray-500 mt-1">
-                    Opcional. Temperatura más alta tolerable para la actividad.
-                  </p>
-                </div>
-
+                </FormField>
               </div>
 
-              {/* Referencia contextual de temperatura */}
-              <div className="mt-3 text-xs bg-gray-50 border border-gray-200/80 rounded-lg p-2.5 text-gray-600">
-                <span className="font-semibold text-gray-700">🌡️ Referencia de confort térmico:</span>{' '}
-                <span className="text-[11px]">
-                  Menos de 10°C suele sentirse como frío riguroso; 15°C a 25°C representa confort templado ideal para actividades recreativas; más de 30°C puede requerir hidratación extra o resguardo.
+              <div className="text-xs bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-slate-600 flex items-start gap-2">
+                <Thermometer className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  <strong className="text-slate-800">Referencia de confort térmico:</strong> menos de 10°C suele sentirse como frío riguroso; 15°C a 25°C es confort templado ideal; más de 30°C puede requerir hidratación extra o resguardo.
                 </span>
               </div>
-            </div>
+            </section>
 
             {/* Rango para Reprogramar */}
-            <div>
-              <h3 className="text-md font-bold text-gray-900 mb-3 border-b pb-1">
-                📅 Rango para Reprogramar
-              </h3>
+            <section className="space-y-4">
+              <h2 className="text-base font-bold text-slate-900 pb-2 border-b border-slate-100 flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                <span>Rango para Reprogramar</span>
+              </h2>
 
-              <div className="space-y-4">
-                <div>
-                  <label className="label-text">
-                    Rango Máximo de Días *
-                  </label>
-
-                  <input
-                    type="number"
-                    name="diasReprogramacion"
-                    min="1"
-                    max="3"
-                    value={diasReprogramacion}
-                    onChange={handleNumberChange(setDiasReprogramacion, 'diasReprogramacion')}
-                    className={`input-field max-w-xs ${fieldErrors.diasReprogramacion ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : ''}`}
-                  />
-                  {fieldErrors.diasReprogramacion && (
-                    <p className="mt-1 text-xs text-red-600 font-medium">⚠️ {fieldErrors.diasReprogramacion}</p>
-                  )}
-                  <p className="text-xs text-gray-500 mt-1">
-                    Máximo 3 días hacia adelante para buscar fechas alternativas (límite del pronóstico meteorológico).
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-                  <div>
-                    <label className="label-text">
-                      Hora de Inicio Permitida (0 a 23 hs) *
-                    </label>
-
+              <div className="max-w-sm">
+                <FormField
+                  id="wc-dias-reprogramacion"
+                  label="Rango Máximo de Días"
+                  required
+                  hint="Máximo 3 días hacia adelante para buscar fechas alternativas (límite del pronóstico)."
+                  error={fieldErrors.diasReprogramacion}
+                >
+                  {(inputProps) => (
                     <input
+                      {...inputProps}
+                      type="number"
+                      name="diasReprogramacion"
+                      min="1"
+                      max="3"
+                      value={diasReprogramacion}
+                      onChange={handleNumberChange(setDiasReprogramacion, 'diasReprogramacion')}
+                      className={`input-field ${fieldErrors.diasReprogramacion ? 'input-field-error' : ''}`}
+                      required
+                    />
+                  )}
+                </FormField>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField
+                  id="wc-hora-inicio"
+                  label="Hora de Inicio Permitida (0 a 23 hs)"
+                  required
+                  error={fieldErrors.horaInicio}
+                >
+                  {(inputProps) => (
+                    <input
+                      {...inputProps}
                       type="number"
                       name="horaInicio"
                       min="0"
                       max="23"
                       value={horaInicio}
                       onChange={handleNumberChange(setHoraInicio, 'horaInicio')}
-                      className={`input-field ${fieldErrors.horaInicio ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : ''}`}
+                      className={`input-field ${fieldErrors.horaInicio ? 'input-field-error' : ''}`}
+                      required
                     />
-                    {fieldErrors.horaInicio && (
-                      <p className="mt-1 text-xs text-red-600 font-medium">⚠️ {fieldErrors.horaInicio}</p>
-                    )}
-                  </div>
+                  )}
+                </FormField>
 
-                  <div>
-                    <label className="label-text">
-                      Hora Final Permitida (0 a 23 hs) *
-                    </label>
-
+                <FormField
+                  id="wc-hora-final"
+                  label="Hora Final Permitida (0 a 23 hs)"
+                  required
+                  error={fieldErrors.horaFinal}
+                >
+                  {(inputProps) => (
                     <input
+                      {...inputProps}
                       type="number"
                       name="horaFinal"
                       min="0"
                       max="23"
                       value={horaFinal}
                       onChange={handleNumberChange(setHoraFinal, 'horaFinal')}
-                      className={`input-field ${fieldErrors.horaFinal ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : ''}`}
+                      className={`input-field ${fieldErrors.horaFinal ? 'input-field-error' : ''}`}
+                      required
                     />
-                    {fieldErrors.horaFinal && (
-                      <p className="mt-1 text-xs text-red-600 font-medium">⚠️ {fieldErrors.horaFinal}</p>
-                    )}
-                  </div>
+                  )}
+                </FormField>
+              </div>
 
-                </div>
-
-                {/* Nota de Duración Estimada de la Actividad */}
-                {duracionEstimada > 0 && (
-                  <div className="p-3 bg-indigo-50/70 border border-indigo-200/80 rounded-xl text-xs text-indigo-900 flex items-start gap-2.5">
-                    <span className="text-base">⏱️</span>
-                    <div>
-                      <p className="font-bold">
-                        Duración estimada de esta actividad: {duracionEstimada} {duracionEstimada === 1 ? 'hora' : 'horas'}.
-                      </p>
-                      <p className="mt-0.5 text-indigo-800">
-                        La franja horaria permitida debe abarcar al menos {duracionEstimada} {duracionEstimada === 1 ? 'hora' : 'horas'} completas para poder reprogramar la actividad en caso de mal clima.
-                        {horaInicio !== '' && horaFinal !== '' && Number(horaFinal) > Number(horaInicio) && (
-                          <span className="font-semibold ml-1">
-                            (Ventana actual seleccionada: {Number(horaFinal) - Number(horaInicio)} hs).
+              {duracionEstimada > 0 && (
+                <div className="p-3.5 bg-indigo-50/70 border border-indigo-200/80 rounded-xl text-xs text-indigo-950 flex items-start gap-2.5">
+                  <Clock className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <p className="font-bold">
+                      Duración estimada: {duracionEstimada} {duracionEstimada === 1 ? 'hora' : 'horas'}.
+                    </p>
+                    <p className="mt-0.5 text-indigo-800">
+                      La franja horaria permitida debe abarcar al menos {duracionEstimada}{' '}
+                      {duracionEstimada === 1 ? 'hora completa' : 'horas completas'} para poder reprogramar.
+                      {horaInicio !== '' &&
+                        horaFinal !== '' &&
+                        Number(horaFinal) > Number(horaInicio) && (
+                          <span className="font-semibold ml-1 tabular-nums">
+                            (Ventana actual: {Number(horaFinal) - Number(horaInicio)} hs).
                           </span>
                         )}
-                      </p>
-                    </div>
+                    </p>
                   </div>
-                )}
-              </div>
-            </div>
+                </div>
+              )}
+            </section>
 
             {/* Botones de acción */}
-            <div className="pt-4 flex justify-end gap-3 border-t border-gray-100">
+            <div className="pt-4 flex flex-wrap justify-end gap-3 border-t border-slate-100">
               <Button
                 variant="secondary"
                 type="button"
@@ -840,128 +880,113 @@ export const WeatherConfig: React.FC = () => {
               >
                 Cancelar
               </Button>
-
               <Button variant="primary" type="submit" disabled={isSubmitting}>
                 Guardar Configuración
               </Button>
             </div>
-
           </CardBody>
         </Card>
       </form>
 
-      {/* Pop-up Modal de Confirmación */}
-      {showConfirmModal && (
-        <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-weather-modal-title"
-        >
-          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-gray-100 animate-in fade-in zoom-in duration-200">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">⛅</span>
-                <h3 id="confirm-weather-modal-title" className="text-xl font-bold text-gray-900">
-                  Confirmar Configuración de Clima
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowConfirmModal(false)}
-                disabled={isSubmitting}
-                className="text-gray-400 hover:text-gray-600 font-bold text-lg p-1 cursor-pointer"
-                aria-label="Cerrar modal"
-              >
-                ✕
-              </button>
-            </div>
+      {/* Diálogo Nativo de Confirmación */}
+      <ConfirmDialog
+        open={showConfirmModal}
+        onClose={() => setShowConfirmModal(false)}
+        onConfirm={handleConfirmSave}
+        title="Confirmar Configuración de Clima"
+        subtitle="Resumen de monitoreo climático"
+        confirmLabel="Confirmar y Guardar"
+        cancelLabel="Cancelar"
+        busy={isSubmitting}
+        busyLabel="Guardando…"
+        icon={
+          <span className="h-10 w-10 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center">
+            <CloudSun className="h-5 w-5" />
+          </span>
+        }
+      >
+        <p className="font-medium text-slate-700">
+          ¿Confirmás estos parámetros de monitoreo climático para la actividad?
+        </p>
 
-            <div className="p-6 space-y-4 text-sm text-gray-700">
-              <p className="font-medium text-gray-800">
-                ¿Estás seguro de que deseas guardar los siguientes parámetros de monitoreo climático para esta actividad?
-              </p>
-
-              <div className="bg-gray-50 rounded-xl p-4 space-y-2.5 border border-gray-200">
-                {actividadTitulo && (
-                  <div className="flex justify-between">
-                    <span className="text-gray-500 font-medium">Actividad:</span>
-                    <span className="font-semibold text-gray-900 text-right truncate max-w-[220px]">{actividadTitulo}</span>
-                  </div>
-                )}
-                {tipoActividad && (
-                  <div className="flex justify-between">
-                    <span className="text-gray-500 font-medium">Tipo:</span>
-                    <span className="font-semibold text-gray-900">{PRESETS_POR_TIPO[tipoActividad]?.nombre ?? tipoActividad}</span>
-                  </div>
-                )}
-                {duracionEstimada > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-gray-500 font-medium">Duración estimada:</span>
-                    <span className="font-semibold text-gray-900">{duracionEstimada} hs</span>
-                  </div>
-                )}
-                <div className="flex justify-between">
-                  <span className="text-gray-500 font-medium">Anticipación del aviso:</span>
-                  <span className="font-semibold text-gray-900">{horasAnticipacion} horas</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500 font-medium">Rango de reprogramación:</span>
-                  <span className="font-semibold text-gray-900">Hasta {diasReprogramacion} días</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500 font-medium">Franja horaria permitida:</span>
-                  <span className="font-medium text-gray-900">De {horaInicio}:00 hs a {horaFinal}:00 hs</span>
-                </div>
-                <div className="border-t border-gray-200 my-2 pt-2">
-                  <span className="text-xs uppercase font-bold text-gray-400 tracking-wider">Reglas meteorológicas</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500 font-medium">Probabilidad máx. de lluvia:</span>
-                  <span className="font-semibold text-gray-900">{maxProbabilidadLluvia}%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500 font-medium">Viento máximo:</span>
-                  <span className={`font-semibold ${maxViento !== '' ? 'text-gray-900' : 'text-gray-500 italic'}`}>
-                    {maxViento !== '' ? `${maxViento} km/h` : 'No definido'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500 font-medium">Temperatura mínima aceptable:</span>
-                  <span className={`font-semibold ${minTemperatura !== '' ? 'text-gray-900' : 'text-gray-500 italic'}`}>
-                    {minTemperatura !== '' ? `${minTemperatura} °C` : 'No definido'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500 font-medium">Temperatura máxima aceptable:</span>
-                  <span className={`font-semibold ${maxTemperatura !== '' ? 'text-gray-900' : 'text-gray-500 italic'}`}>
-                    {maxTemperatura !== '' ? `${maxTemperatura} °C` : 'No definido'}
-                  </span>
-                </div>
-              </div>
+        <dl className="bg-slate-50 rounded-xl p-4 space-y-2.5 border border-slate-200 text-xs sm:text-sm">
+          {actividadTitulo && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-slate-500 font-medium">Actividad</dt>
+              <dd className="font-semibold text-slate-900 text-right truncate max-w-[220px]">
+                {actividadTitulo}
+              </dd>
             </div>
-
-            <div className="p-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={() => setShowConfirmModal(false)}
-                disabled={isSubmitting}
-              >
-                Cancelar
-              </Button>
-              <Button
-                variant="primary"
-                type="button"
-                onClick={handleConfirmSave}
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? 'Guardando...' : 'Confirmar y Guardar'}
-              </Button>
+          )}
+          {tipoActividad && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-slate-500 font-medium">Tipo</dt>
+              <dd className="font-semibold text-slate-900">
+                {PRESETS_POR_TIPO[tipoActividad]?.nombre ?? tipoActividad}
+              </dd>
             </div>
+          )}
+          {duracionEstimada > 0 && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-slate-500 font-medium">Duración estimada</dt>
+              <dd className="font-semibold text-slate-900 tabular-nums">{duracionEstimada} hs</dd>
+            </div>
+          )}
+          <div className="flex justify-between gap-4">
+            <dt className="text-slate-500 font-medium">Anticipación del aviso</dt>
+            <dd className="font-semibold text-slate-900 tabular-nums">{horasAnticipacion} horas</dd>
           </div>
-        </div>
-      )}
+          <div className="flex justify-between gap-4">
+            <dt className="text-slate-500 font-medium">Rango de reprogramación</dt>
+            <dd className="font-semibold text-slate-900 tabular-nums">Hasta {diasReprogramacion} días</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-slate-500 font-medium">Franja horaria</dt>
+            <dd className="font-medium text-slate-900 tabular-nums">
+              {horaInicio}:00 hs a {horaFinal}:00 hs
+            </dd>
+          </div>
+          <div className="border-t border-slate-200 pt-2">
+            <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider">
+              Reglas meteorológicas
+            </span>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-slate-500 font-medium">Prob. máx. de lluvia</dt>
+            <dd className="font-semibold text-slate-900 tabular-nums">{maxProbabilidadLluvia}%</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-slate-500 font-medium">Viento máximo</dt>
+            <dd
+              className={`font-semibold tabular-nums ${
+                maxViento !== '' ? 'text-slate-900' : 'text-slate-500 italic'
+              }`}
+            >
+              {maxViento !== '' ? `${maxViento} km/h` : 'No definido'}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-slate-500 font-medium">Temp. mínima aceptable</dt>
+            <dd
+              className={`font-semibold tabular-nums ${
+                minTemperatura !== '' ? 'text-slate-900' : 'text-slate-500 italic'
+              }`}
+            >
+              {minTemperatura !== '' ? `${minTemperatura} °C` : 'No definido'}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-slate-500 font-medium">Temp. máxima aceptable</dt>
+            <dd
+              className={`font-semibold tabular-nums ${
+                maxTemperatura !== '' ? 'text-slate-900' : 'text-slate-500 italic'
+              }`}
+            >
+              {maxTemperatura !== '' ? `${maxTemperatura} °C` : 'No definido'}
+            </dd>
+          </div>
+        </dl>
+      </ConfirmDialog>
     </div>
   );
 };

@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, CheckCircle2, Search, Shield, User as UserIcon, Users } from 'lucide-react';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Card, CardBody } from '../../../components/ui/Card';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { AdminUsersSkeleton } from '../../../components/ui/Skeleton';
+import { useToast } from '../../../components/ui/toastContext';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { ApiError } from '../../../lib/api';
 import { useAuth } from '../../auth/authContext';
@@ -20,7 +24,9 @@ function mensajeDeError(error: unknown): string {
 export function AdminUsers() {
   useDocumentTitle('Gestión de roles');
   const { token, user: authenticatedUser } = useAuth();
+  const { showToast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [updatingUserId, setUpdatingUserId] = useState<UserId | null>(null);
   const [error, setError] = useState('');
@@ -62,7 +68,9 @@ export function AdminUsers() {
           currentUser.id === updatedUser.id ? updatedUser : currentUser,
         ),
       );
-      setSuccessMessage(`El rol de ${updatedUser.username} ahora es ${updatedUser.rol}.`);
+      const msg = `El rol de ${updatedUser.username} ahora es ${updatedUser.rol}.`;
+      setSuccessMessage(msg);
+      showToast({ type: 'success', title: 'Rol actualizado', description: msg });
     } catch (requestError) {
       setError(mensajeDeError(requestError));
     } finally {
@@ -70,133 +78,250 @@ export function AdminUsers() {
     }
   }
 
+  const filteredUsers = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    if (!query) return users;
+    return users.filter((u) => u.username.toLowerCase().includes(query));
+  }, [users, searchTerm]);
+
+  const adminCount = useMemo(
+    () => users.filter((u) => u.rol === 'ADMIN').length,
+    [users],
+  );
+
   if (loading) {
-    return <p className="py-20 text-center text-gray-500">Cargando usuarios…</p>;
+    return <AdminUsersSkeleton />;
   }
 
   return (
     <section className="space-y-6">
-      <div>
-        <p className="text-sm font-semibold uppercase tracking-wider text-indigo-600">Administración</p>
-        <h1 className="mt-1 text-3xl font-bold text-gray-900">Gestión de roles</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Elegí qué usuarios tienen acceso a las funciones administrativas.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-indigo-600">
+            Administración
+          </p>
+          <h1 className="mt-1 text-3xl font-extrabold text-slate-900">Gestión de roles</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Elegí qué usuarios tienen acceso a las funciones administrativas.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3 py-2 text-slate-700 tabular-nums">
+            <Users className="h-4 w-4 text-slate-400" aria-hidden="true" />
+            <span>{users.length} usuarios</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-indigo-800 tabular-nums">
+            <Shield className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+            <span>{adminCount} admins</span>
+          </span>
+        </div>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
-          {error}
+        <div
+          className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 flex items-center gap-2.5"
+          role="alert"
+        >
+          <AlertCircle className="h-5 w-5 text-rose-600 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
       {successMessage && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800" role="status">
-          {successMessage}
+        <div
+          className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 flex items-center gap-2.5"
+          role="status"
+        >
+          <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" aria-hidden="true" />
+          <span>{successMessage}</span>
         </div>
       )}
 
-      <Card>
-        <CardBody className="p-0">
-          {users.length === 0 ? (
-            <p className="p-6 text-sm text-gray-500">No hay usuarios registrados.</p>
-          ) : (
-            <>
-              <div className="divide-y divide-gray-100 md:hidden">
-                {users.map((listedUser) => {
-                  const nextRole: UserRole = listedUser.rol === 'ADMIN' ? 'USER' : 'ADMIN';
-                  const isUpdating = updatingUserId === listedUser.id;
-                  const isCurrentUser = listedUser.id === authenticatedUser?.id;
+      <search>
+        <div className="max-w-sm">
+          <label htmlFor="admin-users-search" className="sr-only">
+            Filtrar usuarios por nombre
+          </label>
+          <div className="relative">
+            <Search
+              className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              id="admin-users-search"
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Filtrar por usuario…"
+              className="input-field pl-10"
+            />
+          </div>
+        </div>
+      </search>
 
-                  return (
-                    <div key={listedUser.id} className="p-4 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-gray-900 truncate">
+      {filteredUsers.length === 0 ? (
+        <EmptyState
+          icon={<Users className="h-6 w-6" />}
+          title={users.length === 0 ? 'No hay usuarios registrados' : 'No encontramos usuarios con ese filtro'}
+          description={
+            users.length === 0
+              ? 'Cuando se registren nuevos usuarios aparecerán en este listado.'
+              : 'Probá limpiando el texto de búsqueda.'
+          }
+          action={
+            searchTerm ? (
+              <Button variant="secondary" size="sm" onClick={() => setSearchTerm('')}>
+                Mostrar todos
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <Card>
+          <CardBody className="p-0">
+            {/* Vista Mobile */}
+            <div className="divide-y divide-slate-100 md:hidden">
+              {filteredUsers.map((listedUser) => {
+                const nextRole: UserRole = listedUser.rol === 'ADMIN' ? 'USER' : 'ADMIN';
+                const isUpdating = updatingUserId === listedUser.id;
+                const isCurrentUser = listedUser.id === authenticatedUser?.id;
+
+                return (
+                  <div key={listedUser.id} className="p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className="h-8 w-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold shrink-0"
+                        >
+                          {listedUser.username.charAt(0).toUpperCase()}
+                        </span>
+                        <span className="font-semibold text-slate-900 truncate">
                           {listedUser.username}
                           {isCurrentUser && (
-                            <span className="ml-1.5 text-xs font-normal text-gray-500">(vos)</span>
+                            <span className="ml-1.5 text-xs font-normal text-slate-500">(vos)</span>
                           )}
                         </span>
-                        <Badge variant={listedUser.rol === 'ADMIN' ? 'info' : 'neutral'}>
-                          {listedUser.rol}
-                        </Badge>
                       </div>
-                      {isCurrentUser ? (
-                        <p className="text-xs text-gray-500">No podés cambiar tu rol</p>
-                      ) : (
-                        <Button
-                          className="w-full"
-                          disabled={isUpdating}
-                          onClick={() => handleRoleChange(listedUser, nextRole)}
-                          variant={nextRole === 'ADMIN' ? 'primary' : 'secondary'}
-                        >
-                          {isUpdating
-                            ? 'Actualizando…'
-                            : nextRole === 'ADMIN'
-                              ? 'Convertir en ADMIN'
-                              : 'Convertir en USER'}
-                        </Button>
-                      )}
+                      <Badge variant={listedUser.rol === 'ADMIN' ? 'info' : 'neutral'} className="shrink-0">
+                        {listedUser.rol === 'ADMIN' ? (
+                          <Shield className="h-3 w-3" aria-hidden="true" />
+                        ) : (
+                          <UserIcon className="h-3 w-3" aria-hidden="true" />
+                        )}
+                        <span>{listedUser.rol}</span>
+                      </Badge>
                     </div>
-                  );
-                })}
-              </div>
+                    {isCurrentUser ? (
+                      <p className="text-xs text-slate-500">No podés cambiar tu propio rol</p>
+                    ) : (
+                      <Button
+                        className="w-full"
+                        size="sm"
+                        loading={isUpdating}
+                        disabled={isUpdating}
+                        onClick={() => handleRoleChange(listedUser, nextRole)}
+                        variant={nextRole === 'ADMIN' ? 'primary' : 'secondary'}
+                      >
+                        {isUpdating
+                          ? 'Actualizando…'
+                          : nextRole === 'ADMIN'
+                            ? 'Convertir en ADMIN'
+                            : 'Convertir en USER'}
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
 
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                    <tr>
-                      <th className="px-6 py-3 font-semibold">Usuario</th>
-                      <th className="px-6 py-3 font-semibold">Rol actual</th>
-                      <th className="px-6 py-3 font-semibold">Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {users.map((listedUser) => {
-                      const nextRole: UserRole = listedUser.rol === 'ADMIN' ? 'USER' : 'ADMIN';
-                      const isUpdating = updatingUserId === listedUser.id;
-                      const isCurrentUser = listedUser.id === authenticatedUser?.id;
+            {/* Vista Desktop */}
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Listado de usuarios"
+              className="hidden md:block overflow-x-auto"
+            >
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">
+                  Listado de usuarios registrados y gestión de roles administrativos
+                </caption>
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th scope="col" className="px-6 py-3.5 font-bold">
+                      Usuario
+                    </th>
+                    <th scope="col" className="px-6 py-3.5 font-bold">
+                      Rol actual
+                    </th>
+                    <th scope="col" className="px-6 py-3.5 font-bold text-right">
+                      Acción
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredUsers.map((listedUser) => {
+                    const nextRole: UserRole = listedUser.rol === 'ADMIN' ? 'USER' : 'ADMIN';
+                    const isUpdating = updatingUserId === listedUser.id;
+                    const isCurrentUser = listedUser.id === authenticatedUser?.id;
 
-                      return (
-                        <tr key={listedUser.id} className="hover:bg-gray-50">
-                          <td className="px-6 py-4 font-medium text-gray-900">
-                            {listedUser.username}
-                            {isCurrentUser && (
-                              <span className="ml-2 text-xs font-normal text-gray-500">(vos)</span>
-                            )}
-                          </td>
-                          <td className="px-6 py-4">
-                            <Badge variant={listedUser.rol === 'ADMIN' ? 'info' : 'neutral'}>
-                              {listedUser.rol}
-                            </Badge>
-                          </td>
-                          <td className="px-6 py-4">
-                            {isCurrentUser ? (
-                              <span className="text-gray-500">No podés cambiar tu rol</span>
+                    return (
+                      <tr key={listedUser.id} className="hover:bg-slate-50/80 transition-colors">
+                        <th scope="row" className="px-6 py-4 font-semibold text-slate-900">
+                          <div className="flex items-center gap-3">
+                            <span
+                              aria-hidden="true"
+                              className="h-8 w-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold shrink-0"
+                            >
+                              {listedUser.username.charAt(0).toUpperCase()}
+                            </span>
+                            <span>
+                              {listedUser.username}
+                              {isCurrentUser && (
+                                <span className="ml-2 text-xs font-normal text-slate-500">(vos)</span>
+                              )}
+                            </span>
+                          </div>
+                        </th>
+                        <td className="px-6 py-4">
+                          <Badge variant={listedUser.rol === 'ADMIN' ? 'info' : 'neutral'}>
+                            {listedUser.rol === 'ADMIN' ? (
+                              <Shield className="h-3 w-3" aria-hidden="true" />
                             ) : (
-                              <Button
-                                disabled={isUpdating}
-                                onClick={() => handleRoleChange(listedUser, nextRole)}
-                                variant={nextRole === 'ADMIN' ? 'primary' : 'secondary'}
-                              >
-                                {isUpdating
-                                  ? 'Actualizando…'
-                                  : nextRole === 'ADMIN'
-                                    ? 'Convertir en ADMIN'
-                                    : 'Convertir en USER'}
-                              </Button>
+                              <UserIcon className="h-3 w-3" aria-hidden="true" />
                             )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </CardBody>
-      </Card>
+                            <span>{listedUser.rol}</span>
+                          </Badge>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          {isCurrentUser ? (
+                            <span className="text-xs text-slate-500">No podés cambiar tu rol</span>
+                          ) : (
+                            <Button
+                              size="sm"
+                              loading={isUpdating}
+                              disabled={isUpdating}
+                              onClick={() => handleRoleChange(listedUser, nextRole)}
+                              variant={nextRole === 'ADMIN' ? 'primary' : 'secondary'}
+                            >
+                              {isUpdating
+                                ? 'Actualizando…'
+                                : nextRole === 'ADMIN'
+                                  ? 'Convertir en ADMIN'
+                                  : 'Convertir en USER'}
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </CardBody>
+        </Card>
+      )}
     </section>
   );
 }

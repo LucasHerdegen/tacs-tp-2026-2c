@@ -12,34 +12,37 @@ import { Login } from './features/auth/views/Login';
 import { Register } from './features/auth/views/Register';
 import { AdminStats } from './features/admin/views/AdminStats';
 import { AdminUsers } from './features/admin/views/AdminUsers';
+import { ToastProvider } from './components/ui/ToastProvider';
 
 function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <MainLayout>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route element={<GuestOnly />}>
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
-            </Route>
-            <Route element={<RequireAuth />}>
-              <Route path="/activities" element={<ActivitySearch />} />
-              <Route path="/my-activities" element={<MyActivities />} />
-              <Route path="/activities/new" element={<CreateActivity />} />
-              <Route path="/activities/:id" element={<ActivityDetail />} />
-              <Route path="/activities/:id/weather-config" element={<WeatherConfig />} />
-              <Route element={<RequireAdmin />}>
-                <Route path="/admin/estadisticas" element={<AdminStats />} />
-                <Route path="/admin/usuarios" element={<AdminUsers />} />
+      <ToastProvider>
+        <AuthProvider>
+          <MainLayout>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route element={<GuestOnly />}>
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
               </Route>
-            </Route>
-          </Routes>
-        </MainLayout>
-      </AuthProvider>
+              <Route element={<RequireAuth />}>
+                <Route path="/activities" element={<ActivitySearch />} />
+                <Route path="/my-activities" element={<MyActivities />} />
+                <Route path="/activities/new" element={<CreateActivity />} />
+                <Route path="/activities/:id" element={<ActivityDetail />} />
+                <Route path="/activities/:id/weather-config" element={<WeatherConfig />} />
+                <Route element={<RequireAdmin />}>
+                  <Route path="/admin/estadisticas" element={<AdminStats />} />
+                  <Route path="/admin/usuarios" element={<AdminUsers />} />
+                </Route>
+              </Route>
+            </Routes>
+          </MainLayout>
+        </AuthProvider>
+      </ToastProvider>
     </BrowserRouter>
-  )
+  );
 }
 
-export default App
+export default App;

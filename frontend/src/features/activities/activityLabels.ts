@@ -4,7 +4,7 @@ import type { TipoActividad, TipoEstadoActividad } from './types';
 export const ESTADO_BADGE: Record<TipoEstadoActividad, { variant: BadgeVariant; label: string }> = {
   PROPUESTA: { variant: 'warning', label: 'Propuesta' },
   CONFIRMADA: { variant: 'success', label: 'Confirmada' },
-  REPROGRAMADA: { variant: 'info', label: 'Reprogramada' },
+  REPROGRAMADA: { variant: 'purple', label: 'Reprogramada' },
   CANCELADA: { variant: 'error', label: 'Cancelada' },
   FINALIZADA: { variant: 'neutral', label: 'Finalizada' },
 };
