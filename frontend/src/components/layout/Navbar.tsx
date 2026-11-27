@@ -44,19 +44,19 @@ export const Navbar: React.FC = () => {
 
           {status === 'authenticated' && (
             <>
-              <nav className="hidden md:flex items-center gap-2">
-                <Link to="/activities" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
+              <nav className="hidden xl:flex items-center gap-1.5">
+                <Link to="/activities" className="hover:bg-indigo-500 px-2.5 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
                   Buscar Actividades
                 </Link>
-                <Link to="/my-activities" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
+                <Link to="/my-activities" className="hover:bg-indigo-500 px-2.5 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
                   Mis Actividades
                 </Link>
                 {user?.rol === 'ADMIN' && (
                   <>
-                    <Link to="/admin/usuarios" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
+                    <Link to="/admin/usuarios" className="hover:bg-indigo-500 px-2.5 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
                       Usuarios
                     </Link>
-                    <Link to="/admin/estadisticas" className="hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
+                    <Link to="/admin/estadisticas" className="hover:bg-indigo-500 px-2.5 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">
                       Estadísticas
                     </Link>
                   </>
@@ -79,8 +79,10 @@ export const Navbar: React.FC = () => {
                       : '☀️ Clima: WeatherAPI'}
                 </button>
                 <NotificationBell />
-                <span className="hidden border-l border-indigo-400 pl-4 text-sm lg:inline whitespace-nowrap">
-                  {user?.username}
+                <span className="flex items-center border-l border-indigo-400 pl-3 text-sm whitespace-nowrap">
+                  <span className="max-w-[140px] truncate" title={user?.username}>
+                    {user?.username}
+                  </span>
                   {user?.rol === 'ADMIN' && (
                     <span className="ml-2 rounded-full bg-indigo-200 px-2 py-0.5 text-xs font-semibold text-indigo-900">
                       Admin
@@ -96,7 +98,7 @@ export const Navbar: React.FC = () => {
                 </button>
               </nav>
 
-              <div className="flex items-center gap-1 md:hidden">
+              <div className="flex items-center gap-1 xl:hidden">
                 <NotificationBell />
                 <button
                   type="button"
@@ -124,7 +126,7 @@ export const Navbar: React.FC = () => {
         </div>
 
         {status === 'authenticated' && menuAbierto && (
-          <nav className="md:hidden border-t border-indigo-500 py-3 space-y-2" aria-label="Menú móvil">
+          <nav className="xl:hidden border-t border-indigo-500 py-3 space-y-2" aria-label="Menú móvil">
             <div className="flex flex-col space-y-1">
               <Link
                 to="/activities"

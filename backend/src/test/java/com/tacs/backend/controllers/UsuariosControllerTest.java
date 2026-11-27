@@ -12,6 +12,7 @@ import com.tacs.backend.services.JwtService;
 import com.tacs.backend.services.implem.JwtServiceImplem;
 import com.tacs.backend.services.implem.telegrambot.TelegramVinculacionService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -163,6 +164,19 @@ class UsuariosControllerTest
             .content(body))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.detail").value("No podes cambiarte el rol a vos mismo"));
+  }
+
+  @Test
+  @DisplayName("Actualizar rol sin enviar rol devuelve 400 con mensaje en español")
+  void actualizarRol_sinRol_devuelveBadRequestEnEspanol() throws Exception
+  {
+    mockMvc.perform(patch("/api/usuarios/user-id/rol")
+            .header("Authorization", "Bearer " + tokenAdmin)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.detail").value("El rol es obligatorio"))
+        .andExpect(jsonPath("$.errores.rol").value("El rol es obligatorio"));
   }
 
   @Test

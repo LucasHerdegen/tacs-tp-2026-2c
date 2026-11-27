@@ -33,6 +33,10 @@ RUN gzip -dc /app/tacs-linux-amd64.gz > /app/tacs-linux-amd64 \
   && sed -i 's/\r$//' /app/render-entrypoint.sh \
   && chmod +x /app/tacs-linux-amd64 /app/render-entrypoint.sh
 
+ENV LEGACY_CLIMA_BASE_URL=http://127.0.0.1:9977 \
+    LEGACY_CLIMA_CONNECT_TIMEOUT_MS=500 \
+    LEGACY_CLIMA_READ_TIMEOUT_MS=800
+
 # Solo se expone el puerto HTTP del backend ($PORT). El binario legacy escucha unicamente en 127.0.0.1:9977.
 EXPOSE 8080
 

@@ -101,57 +101,99 @@ export function AdminUsers() {
           {users.length === 0 ? (
             <p className="p-6 text-sm text-gray-500">No hay usuarios registrados.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                  <tr>
-                    <th className="px-6 py-3 font-semibold">Usuario</th>
-                    <th className="px-6 py-3 font-semibold">Rol actual</th>
-                    <th className="px-6 py-3 font-semibold">Acción</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {users.map((listedUser) => {
-                    const nextRole: UserRole = listedUser.rol === 'ADMIN' ? 'USER' : 'ADMIN';
-                    const isUpdating = updatingUserId === listedUser.id;
-                    const isCurrentUser = listedUser.id === authenticatedUser?.id;
+            <>
+              <div className="divide-y divide-gray-100 md:hidden">
+                {users.map((listedUser) => {
+                  const nextRole: UserRole = listedUser.rol === 'ADMIN' ? 'USER' : 'ADMIN';
+                  const isUpdating = updatingUserId === listedUser.id;
+                  const isCurrentUser = listedUser.id === authenticatedUser?.id;
 
-                    return (
-                      <tr key={listedUser.id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 font-medium text-gray-900">
+                  return (
+                    <div key={listedUser.id} className="p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-gray-900 truncate">
                           {listedUser.username}
-                          {listedUser.id === authenticatedUser?.id && (
-                            <span className="ml-2 text-xs font-normal text-gray-500">(vos)</span>
+                          {isCurrentUser && (
+                            <span className="ml-1.5 text-xs font-normal text-gray-500">(vos)</span>
                           )}
-                        </td>
-                        <td className="px-6 py-4">
-                          <Badge variant={listedUser.rol === 'ADMIN' ? 'info' : 'neutral'}>
-                            {listedUser.rol}
-                          </Badge>
-                        </td>
-                        <td className="px-6 py-4">
-                          {isCurrentUser ? (
-                            <span className="text-gray-500">No podés cambiar tu rol</span>
-                          ) : (
-                            <Button
-                              disabled={isUpdating}
-                              onClick={() => handleRoleChange(listedUser, nextRole)}
-                              variant={nextRole === 'ADMIN' ? 'primary' : 'secondary'}
-                            >
-                              {isUpdating
-                                ? 'Actualizando…'
-                                : nextRole === 'ADMIN'
-                                  ? 'Convertir en ADMIN'
-                                  : 'Convertir en USER'}
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </span>
+                        <Badge variant={listedUser.rol === 'ADMIN' ? 'info' : 'neutral'}>
+                          {listedUser.rol}
+                        </Badge>
+                      </div>
+                      {isCurrentUser ? (
+                        <p className="text-xs text-gray-500">No podés cambiar tu rol</p>
+                      ) : (
+                        <Button
+                          className="w-full"
+                          disabled={isUpdating}
+                          onClick={() => handleRoleChange(listedUser, nextRole)}
+                          variant={nextRole === 'ADMIN' ? 'primary' : 'secondary'}
+                        >
+                          {isUpdating
+                            ? 'Actualizando…'
+                            : nextRole === 'ADMIN'
+                              ? 'Convertir en ADMIN'
+                              : 'Convertir en USER'}
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                    <tr>
+                      <th className="px-6 py-3 font-semibold">Usuario</th>
+                      <th className="px-6 py-3 font-semibold">Rol actual</th>
+                      <th className="px-6 py-3 font-semibold">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {users.map((listedUser) => {
+                      const nextRole: UserRole = listedUser.rol === 'ADMIN' ? 'USER' : 'ADMIN';
+                      const isUpdating = updatingUserId === listedUser.id;
+                      const isCurrentUser = listedUser.id === authenticatedUser?.id;
+
+                      return (
+                        <tr key={listedUser.id} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 font-medium text-gray-900">
+                            {listedUser.username}
+                            {isCurrentUser && (
+                              <span className="ml-2 text-xs font-normal text-gray-500">(vos)</span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4">
+                            <Badge variant={listedUser.rol === 'ADMIN' ? 'info' : 'neutral'}>
+                              {listedUser.rol}
+                            </Badge>
+                          </td>
+                          <td className="px-6 py-4">
+                            {isCurrentUser ? (
+                              <span className="text-gray-500">No podés cambiar tu rol</span>
+                            ) : (
+                              <Button
+                                disabled={isUpdating}
+                                onClick={() => handleRoleChange(listedUser, nextRole)}
+                                variant={nextRole === 'ADMIN' ? 'primary' : 'secondary'}
+                              >
+                                {isUpdating
+                                  ? 'Actualizando…'
+                                  : nextRole === 'ADMIN'
+                                    ? 'Convertir en ADMIN'
+                                    : 'Convertir en USER'}
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </CardBody>
       </Card>

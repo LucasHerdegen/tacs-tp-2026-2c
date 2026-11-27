@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CONFIG_DIR="/root/.config/tacs"
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME:-/root}/.config}"
+CONFIG_DIR="${XDG_CONFIG_HOME}/tacs"
 TOKEN_FILE="${CONFIG_DIR}/token.json"
+FALLBACK_TOKEN_FILE="/root/.config/tacs/token.json"
 RENDER_SECRET_TOKEN_FILE="/etc/secrets/token.json"
 MOUNTED_TOKEN_FILE="/run/secrets/clima-legacy/token.json"
 mkdir -p "${CONFIG_DIR}"
@@ -10,22 +12,27 @@ mkdir -p "${CONFIG_DIR}"
 LEGACY_READY=false
 
 if [ -n "${LEGACY_CLIMA_TOKEN_JSON:-}" ]; then
-  printf '%s\n' "${LEGACY_CLIMA_TOKEN_JSON}" > "${TOKEN_FILE}"
+  printf '%s\n' "${LEGACY_CLIMA_TOKEN_JSON}" | tr -d '\r' > "${TOKEN_FILE}"
   chmod 600 "${TOKEN_FILE}"
-  echo "[render-entrypoint] Sesion de clima-legacy cargada desde LEGACY_CLIMA_TOKEN_JSON."
+  echo "[render-entrypoint] Sesion de clima-legacy cargada desde LEGACY_CLIMA_TOKEN_JSON en ${TOKEN_FILE}."
   LEGACY_READY=true
 elif [ -f "${RENDER_SECRET_TOKEN_FILE}" ] && [ -s "${RENDER_SECRET_TOKEN_FILE}" ]; then
-  cp "${RENDER_SECRET_TOKEN_FILE}" "${TOKEN_FILE}"
+  tr -d '\r' < "${RENDER_SECRET_TOKEN_FILE}" > "${TOKEN_FILE}"
   chmod 600 "${TOKEN_FILE}"
-  echo "[render-entrypoint] Sesion de clima-legacy cargada desde Render Secret File (${RENDER_SECRET_TOKEN_FILE})."
+  echo "[render-entrypoint] Sesion de clima-legacy cargada desde Render Secret File (${RENDER_SECRET_TOKEN_FILE}) en ${TOKEN_FILE}."
   LEGACY_READY=true
 elif [ -f "${MOUNTED_TOKEN_FILE}" ] && [ -s "${MOUNTED_TOKEN_FILE}" ]; then
-  cp "${MOUNTED_TOKEN_FILE}" "${TOKEN_FILE}"
+  tr -d '\r' < "${MOUNTED_TOKEN_FILE}" > "${TOKEN_FILE}"
   chmod 600 "${TOKEN_FILE}"
-  echo "[render-entrypoint] Sesion de clima-legacy cargada desde secreto montado (${MOUNTED_TOKEN_FILE})."
+  echo "[render-entrypoint] Sesion de clima-legacy cargada desde secreto montado (${MOUNTED_TOKEN_FILE}) en ${TOKEN_FILE}."
   LEGACY_READY=true
 elif [ -f "${TOKEN_FILE}" ] && [ -s "${TOKEN_FILE}" ]; then
   echo "[render-entrypoint] Sesion de clima-legacy encontrada en ${TOKEN_FILE}."
+  LEGACY_READY=true
+elif [ -f "${FALLBACK_TOKEN_FILE}" ] && [ -s "${FALLBACK_TOKEN_FILE}" ]; then
+  cp "${FALLBACK_TOKEN_FILE}" "${TOKEN_FILE}"
+  chmod 600 "${TOKEN_FILE}"
+  echo "[render-entrypoint] Sesion de clima-legacy copiada desde ${FALLBACK_TOKEN_FILE} a ${TOKEN_FILE}."
   LEGACY_READY=true
 else
   echo "[render-entrypoint] ADVERTENCIA: No se encontro token.json (/etc/secrets/token.json ni LEGACY_CLIMA_TOKEN_JSON)." >&2

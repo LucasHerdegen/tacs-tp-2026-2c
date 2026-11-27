@@ -25,6 +25,11 @@ services:
       # El binario legacy corre co-locado escuchando unicamente en loopback (127.0.0.1:9977), nunca expuesto a Internet
       - key: LEGACY_CLIMA_BASE_URL
         value: "http://127.0.0.1:9977"
+      # Margen cloud para Render Free (0.1 vCPU compartida) manteniendo TimeLimiter (1300ms) y presupuesto total (2500ms)
+      - key: LEGACY_CLIMA_CONNECT_TIMEOUT_MS
+        value: "500"
+      - key: LEGACY_CLIMA_READ_TIMEOUT_MS
+        value: "800"
       # Sesion OAuth real obtenida localmente (nunca versionar en Git).
       # Puede omitirse si se carga un Render Secret File llamado "token.json" (montado en /etc/secrets/token.json).
       - key: LEGACY_CLIMA_TOKEN_JSON
