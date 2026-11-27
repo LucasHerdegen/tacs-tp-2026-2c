@@ -21,6 +21,7 @@ import com.tacs.backend.exceptions.EstadoInvalidoException;
 import com.tacs.backend.exceptions.NoParticipanteException;
 import com.tacs.backend.exceptions.ProveedorClimaIndisponibleException;
 import com.tacs.backend.exceptions.QuorumInvalidoException;
+import com.tacs.backend.exceptions.RangoReprogramacionInvalidoException;
 import com.tacs.backend.exceptions.UsuarioNotFoundException;
 import com.tacs.backend.exceptions.VotacionCerradaException;
 import com.tacs.backend.exceptions.VotacionNotFoundException;
@@ -34,6 +35,7 @@ import com.tacs.backend.services.ActividadesService;
 import com.tacs.backend.services.NotificacionInboxService;
 import com.tacs.backend.services.ProveedorClima;
 import com.tacs.backend.services.ServicioNotificaciones;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -527,6 +529,57 @@ class VotacionesServiceImplemTest
     assertThatThrownBy(() -> service.crearVotacion("60", dto, "1"))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("duplicadas");
+
+    verify(votacionesRepository, never()).save(any());
+  }
+
+  @Test
+  @DisplayName("Permite abrir votación manual cuando la actividad no tiene rango de reprogramación configurado")
+  void crearVotacion_sinRangoReprogramacion_permiteAbrirVotacionManual()
+  {
+    Actividad actividad = crearActividad(TipoEstadoActividad.PROPUESTA);
+    actividad.setId("62");
+    actividad.setRangoReprogramacion(null);
+
+    LocalDateTime fechaAlternativa = LocalDateTime.now().plusDays(10).withHour(16).withMinute(0);
+    VotacionPostDto dto = new VotacionPostDto(2, LocalDateTime.now().plusHours(12),
+        List.of(new AlternativaPostDto(fechaAlternativa)));
+
+    when(actividadesRepository.findById("62")).thenReturn(Optional.of(actividad));
+    when(votacionesRepository.findByAbiertaTrueAndActividadId("62")).thenReturn(Optional.empty());
+    when(proveedorClima.obtenerPronostico(UBICACION, fechaAlternativa)).thenReturn(new Clima(10, 22, 12));
+    when(votacionesRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    when(votacionMapper.votacionToVotacionDto(any(), eq("1"))).thenReturn(mock(VotacionDto.class));
+
+    inicializarService();
+    service.crearVotacion("62", dto, "1");
+
+    ArgumentCaptor<Votacion> captor = ArgumentCaptor.forClass(Votacion.class);
+    verify(votacionesRepository).save(captor.capture());
+    assertThat(captor.getValue().getAlternativas()).hasSize(1);
+    assertThat(captor.getValue().getAlternativas().getFirst().getFecha()).isEqualTo(fechaAlternativa);
+  }
+
+  @Test
+  @DisplayName("Rechaza con RangoReprogramacionInvalidoException si tiene rango configurado y la alternativa queda fuera")
+  void crearVotacion_conAlternativaFueraDeRangoConfigurado_lanzaRangoReprogramacionInvalidoException()
+  {
+    LocalDateTime fechaOriginal = LocalDateTime.now().plusDays(1);
+    Actividad actividad = crearActividad(TipoEstadoActividad.PROPUESTA, fechaOriginal);
+    actividad.setId("63");
+    actividad.setRangoReprogramacion(new RangoReprogramacion(2, 10, 18));
+
+    LocalDateTime fechaFueraDeRango = fechaOriginal.plusDays(5).withHour(14).withMinute(0);
+    VotacionPostDto dto = new VotacionPostDto(2, LocalDateTime.now().plusHours(12),
+        List.of(new AlternativaPostDto(fechaFueraDeRango)));
+
+    when(actividadesRepository.findById("63")).thenReturn(Optional.of(actividad));
+    when(votacionesRepository.findByAbiertaTrueAndActividadId("63")).thenReturn(Optional.empty());
+
+    inicializarService();
+
+    assertThatThrownBy(() -> service.crearVotacion("63", dto, "1"))
+        .isInstanceOf(RangoReprogramacionInvalidoException.class);
 
     verify(votacionesRepository, never()).save(any());
   }

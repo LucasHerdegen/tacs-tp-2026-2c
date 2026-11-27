@@ -16,8 +16,11 @@ export function toDatetimeLocalValue(isoString: string): string {
 
 export function formatFechaHora(isoString: string): string {
   return parseFechaArgentina(isoString).toLocaleString('es-AR', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
     hour12: false,
     timeZone: ARGENTINA_TIMEZONE,
   });

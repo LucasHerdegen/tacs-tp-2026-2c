@@ -31,9 +31,14 @@ interface VotingSectionProps {
   onActivityChanged?: () => Promise<void> | void;
 }
 
-function badgeParaClima(cumple: boolean | null) {
-  if (cumple === null) return <Badge variant="info">Sin reglas de clima</Badge>;
-  return cumple
+function badgeParaClima(alternativa: AlternativaDto) {
+  if (alternativa.clima === null) {
+    return <Badge variant="info">Sin pronóstico</Badge>;
+  }
+  if (alternativa.cumpleReglasClima === null) {
+    return <Badge variant="info">Sin reglas de clima</Badge>;
+  }
+  return alternativa.cumpleReglasClima
     ? <Badge variant="success">Clima OK</Badge>
     : <Badge variant="error">Clima desfavorable</Badge>;
 }
@@ -350,7 +355,7 @@ export const VotingSection: React.FC<VotingSectionProps> = ({
                       {formatFechaHora(alternativa.fecha)} hs
                     </p>
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      {badgeParaClima(alternativa.cumpleReglasClima)}
+                      {badgeParaClima(alternativa)}
                       {esMiVoto && (
                         <Badge variant="info">
                           <Check className="h-3 w-3" aria-hidden="true" />

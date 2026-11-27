@@ -345,8 +345,8 @@ class VotacionesServiceImplem implements VotacionesService
 
   private Alternativa crearAlternativa(AlternativaPostDto dto, int numero, Actividad actividad)
   {
-    if (actividad.getRangoReprogramacion() == null || !actividad.getRangoReprogramacion()
-        .contiene(actividad.getFechaRealizacion(), dto.fecha()))
+    if (actividad.getRangoReprogramacion() != null
+        && !actividad.getRangoReprogramacion().contiene(actividad.getFechaRealizacion(), dto.fecha()))
       throw new RangoReprogramacionInvalidoException(
           "La fecha de la alternativa debe estar dentro del rango de reprogramacion permitido por la actividad");
 

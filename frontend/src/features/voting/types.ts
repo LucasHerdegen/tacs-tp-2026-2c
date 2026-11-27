@@ -21,7 +21,7 @@ export interface AlternativaDto {
   clima: Clima | null;
   numeroAlternativa: number;
   cantidadVotos: number;
-  // null = la actividad no tiene ReglasClima definidas (no aplica)
+  // null = la actividad no tiene ReglasClima definidas o no hay pronóstico disponible para la alternativa
   cumpleReglasClima: boolean | null;
 }
 

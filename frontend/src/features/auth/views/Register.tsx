@@ -41,6 +41,15 @@ export function Register() {
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
       setError('Revisá los datos ingresados antes de continuar.');
+      const fieldIdByKey: Record<string, string> = {
+        username: 'register-username',
+        password: 'register-password',
+        passwordConfirmation: 'register-password-confirmation',
+      };
+      const firstInvalidKey = Object.keys(nextErrors)[0];
+      if (firstInvalidKey && fieldIdByKey[firstInvalidKey]) {
+        document.getElementById(fieldIdByKey[firstInvalidKey])?.focus();
+      }
       return;
     }
 
@@ -83,6 +92,7 @@ export function Register() {
             <div
               className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800 flex items-start gap-2.5"
               role="alert"
+              aria-live="assertive"
             >
               <AlertCircle className="h-4 w-4 text-rose-600 mt-0.5 shrink-0" aria-hidden="true" />
               <span>{error}</span>

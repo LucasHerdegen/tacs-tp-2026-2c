@@ -58,6 +58,18 @@ class VotacionMapperTest
   }
 
   @Test
+  void cumpleReglasClimaEsNullCuandoLaAlternativaNoTienePronostico()
+  {
+    Votacion votacion = crearVotacion(new ReglasClima(30.0, 10.0, 30.0, 20.0));
+    Alternativa alternativa = crearAlternativa(null);
+
+    AlternativaDto dto = mapper.alternativaToAlternativaDto(alternativa, votacion);
+
+    assertThat(dto.clima()).isNull();
+    assertThat(dto.cumpleReglasClima()).isNull();
+  }
+
+  @Test
   void votacionToVotacionDtoExponeAlternativaVotadaPorUsuario()
   {
     Votacion votacion = crearVotacion(null);

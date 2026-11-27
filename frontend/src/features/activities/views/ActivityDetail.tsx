@@ -43,7 +43,7 @@ import { activitiesApi } from '../activitiesApi';
 import { ESTADO_BADGE, TIPO_ACTIVIDAD_LABEL } from '../activityLabels';
 import { ActivityLocationMap } from '../components/ActivityLocationMap';
 import { VotingSection } from '../../voting/components/VotingSection';
-import { ARGENTINA_TIMEZONE, parseFechaArgentina } from '../../../utils/dateTime';
+import { ARGENTINA_TIMEZONE, formatFechaHora, parseFechaArgentina } from '../../../utils/dateTime';
 import type { Actividad, PronosticoRespuesta } from '../types';
 import {
   canManageActivity,
@@ -231,8 +231,8 @@ export const ActivityDetail: React.FC = () => {
 
       const fechaRaw = inicio.toLocaleDateString('es-AR', {
         weekday: 'long',
-        day: 'numeric',
-        month: 'long',
+        day: '2-digit',
+        month: '2-digit',
         year: 'numeric',
         timeZone: ARGENTINA_TIMEZONE,
       });
@@ -471,41 +471,16 @@ export const ActivityDetail: React.FC = () => {
                         className="flex flex-col sm:flex-row sm:justify-between text-violet-900 py-1 border-b border-violet-100 last:border-b-0 gap-1"
                       >
                         <span className="text-violet-700 font-medium tabular-nums">
-                          Reprogramado el{' '}
-                          {parseFechaArgentina(cambio.fecha).toLocaleDateString('es-AR', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            hour12: false,
-                            timeZone: ARGENTINA_TIMEZONE,
-                          })}{' '}
-                          hs:
+                          Reprogramado el {formatFechaHora(cambio.fecha)} hs:
                         </span>
                         <span className="tabular-nums">
                           De{' '}
                           <span className="line-through text-violet-400">
-                            {parseFechaArgentina(cambio.fechaAntigua).toLocaleString('es-AR', {
-                              day: 'numeric',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              hour12: false,
-                              timeZone: ARGENTINA_TIMEZONE,
-                            })}{' '}
-                            hs
+                            {formatFechaHora(cambio.fechaAntigua)} hs
                           </span>{' '}
                           a{' '}
                           <span className="font-bold text-violet-950">
-                            {parseFechaArgentina(cambio.fechaNueva).toLocaleString('es-AR', {
-                              day: 'numeric',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              hour12: false,
-                              timeZone: ARGENTINA_TIMEZONE,
-                            })}{' '}
-                            hs
+                            {formatFechaHora(cambio.fechaNueva)} hs
                           </span>
                         </span>
                       </div>
