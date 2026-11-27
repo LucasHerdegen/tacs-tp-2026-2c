@@ -78,9 +78,9 @@ class VotacionesServiceImplem implements VotacionesService
   public VotacionDto crearVotacion(String actividadId, VotacionPostDto votacionPostDto, String usuarioId)
   {
     Actividad actividad = buscarActividad(actividadId);
+    validarOrganizador(actividad, usuarioId);
     actividad.validarPermiteAbrirVotacion();
 
-    validarOrganizador(actividad, usuarioId);
     validarSinVotacionAbierta(actividadId);
     validarQuorumMinimo(votacionPostDto.quorumMinimo(), actividad);
 
@@ -184,16 +184,17 @@ class VotacionesServiceImplem implements VotacionesService
     return optimisticLockingRetry.ejecutarConReintento(() ->
     {
       Votacion votacion = buscarVotacion(votacionId);
-      validarVotacionAbierta(votacion);
-
-      var usuario = usuarioRepository.findById(usuarioId)
-          .orElseThrow(() -> new UsuarioNotFoundException("Usuario no encontrado"));
 
       boolean esParticipante = votacion.getActividad().getParticipantes().stream()
           .anyMatch(u -> u.getId().equals(usuarioId));
 
       if (!esParticipante)
         throw new NoParticipanteException("Debes ser participante de la actividad para votar");
+
+      validarVotacionAbierta(votacion);
+
+      var usuario = usuarioRepository.findById(usuarioId)
+          .orElseThrow(() -> new UsuarioNotFoundException("Usuario no encontrado"));
 
       Alternativa alternativa = votacion.getAlternativas().stream()
           .filter(a -> a.getNumeroAlternativa() == numeroAlternativa)

@@ -44,6 +44,10 @@ ehthumbs.db
 Thumbs.db
 # Environment variables and secrets
 .env
+.env.*
+!.env.example
+*.swp
+*.swo
 *.properties.local
 application-local.properties
 application-dev.properties

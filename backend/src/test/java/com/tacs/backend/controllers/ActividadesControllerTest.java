@@ -8,6 +8,7 @@ import com.tacs.backend.domain.clima.TipoProveedorClima;
 import com.tacs.backend.domain.usuario.TipoRol;
 import com.tacs.backend.domain.usuario.Usuario;
 import com.tacs.backend.dtos.actividades.ActividadDto;
+import com.tacs.backend.dtos.actividades.UbicacionDto;
 import com.tacs.backend.dtos.clima.PronosticoRespuestaDto;
 import com.tacs.backend.dtos.usuario.UsuarioDto;
 import com.tacs.backend.exceptions.EstadoInvalidoException;
@@ -201,6 +202,38 @@ class ActividadesControllerTest
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value("act-1"))
         .andExpect(jsonPath("$.titulo").value("Asado de fin de año"));
+  }
+
+  @Test
+  @DisplayName("GET /api/actividades/{id} no filtra propiedades booleanas internas de validacion en ubicacion")
+  void obtenerActividadPorId_ubicacionNoSerializaUbicacionValidaNiCoordenadasCompletas() throws Exception
+  {
+    UbicacionDto ubicacion = new UbicacionDto("Palermo", -34.588, -58.430);
+    ActividadDto conUbicacion = new ActividadDto(
+        mockActividadDto.id(),
+        mockActividadDto.titulo(),
+        mockActividadDto.descripcion(),
+        mockActividadDto.tipoActividad(),
+        ubicacion,
+        mockActividadDto.fecha(),
+        mockActividadDto.duracionEstimada(),
+        mockActividadDto.minimoParticipantes(),
+        mockActividadDto.maximoParticipantes(),
+        mockActividadDto.organizador(),
+        mockActividadDto.participantes(),
+        mockActividadDto.horasAnticipacion(),
+        mockActividadDto.rangoReprogramacion(),
+        mockActividadDto.cambiosFecha(),
+        mockActividadDto.estadoActividad(),
+        mockActividadDto.reglasClima());
+    when(actividadesService.obtenerActividad("act-1")).thenReturn(conUbicacion);
+
+    mockMvc.perform(get("/api/actividades/act-1")
+            .header("Authorization", "Bearer " + tokenYo))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ubicacion.ciudad").value("Palermo"))
+        .andExpect(jsonPath("$.ubicacion.ubicacionValida").doesNotExist())
+        .andExpect(jsonPath("$.ubicacion.coordenadasCompletas").doesNotExist());
   }
 
   @Test

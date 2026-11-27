@@ -41,6 +41,14 @@ export const ActivitySearch: React.FC = () => {
         return;
       }
 
+      if (filterFechaInicio && filterFechaFin && filterFechaInicio > filterFechaFin) {
+        setIsLoading(false);
+        setError('La fecha de inicio no puede ser posterior a la fecha de fin.');
+        setActivities([]);
+        setTotalPages(0);
+        return;
+      }
+
       setIsLoading(true);
       setError(null);
 

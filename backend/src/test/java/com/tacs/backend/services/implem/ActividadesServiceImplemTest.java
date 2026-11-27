@@ -523,6 +523,30 @@ class ActividadesServiceImplemTest
   }
 
   @Test
+  @DisplayName("Falla con mensaje de rango horario si horaInicio es mayor o igual a horaFinal aun con duracionEstimada configurada")
+  void actualizarConfiguracionClima_HoraInicioMayorQueHoraFinalConDuracionEstimada_LanzaMensajeDeRangoHorario()
+  {
+    // Arrange
+    String actividadId = "100";
+    String organizadorId = "1";
+    actividadMock.setOrganizador(usuarioMock);
+    actividadMock.setDuracionEstimada(2);
+
+    var rangoInvalidoDto = new RangoReprogramacionDto(2, 18, 10);
+    var configDto = new ConfigurarCondicionesDto(null, null, rangoInvalidoDto);
+
+    when(actividadesRepository.findById(actividadId)).thenReturn(Optional.of(actividadMock));
+
+    // Act & Assert
+    assertThatThrownBy(() -> actividadesService.actualizarConfiguracionClima(actividadId, organizadorId, configDto))
+        .isInstanceOf(RangoReprogramacionInvalidoException.class)
+        .hasMessage("La hora final (10hs) debe ser mayor a la hora de inicio (18hs)")
+        .satisfies(ex -> assertThat(((RangoReprogramacionInvalidoException) ex).getCampo()).isEqualTo("horaFinal"));
+
+    verify(actividadesRepository, never()).save(any());
+  }
+
+  @Test
   @DisplayName("Falla si la franja horaria permitida es menor a la duracion estimada de la actividad")
   void actualizarConfiguracionClima_FranjaHorariaMenorQueDuracionEstimada_ThrowsException()
   {

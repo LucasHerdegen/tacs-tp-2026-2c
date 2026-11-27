@@ -414,10 +414,11 @@ export const ActivityDetail: React.FC = () => {
           </div>
 
           {esOrganizador && !esEstadoTerminal && (
-            <Link to={`/activities/${activity.id}/weather-config`}>
-              <Button variant="secondary" className="text-xs py-1.5 px-3">
-                ⚙️ Configurar clima
-              </Button>
+            <Link
+              to={`/activities/${activity.id}/weather-config`}
+              className="btn btn-secondary text-xs py-1.5 px-3"
+            >
+              ⚙️ Configurar clima
             </Link>
           )}
         </div>

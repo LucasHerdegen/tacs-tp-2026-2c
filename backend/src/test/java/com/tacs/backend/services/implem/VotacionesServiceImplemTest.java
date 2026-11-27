@@ -15,6 +15,7 @@ import com.tacs.backend.domain.votacion.Voto;
 import com.tacs.backend.dtos.votacion.AlternativaPostDto;
 import com.tacs.backend.dtos.votacion.VotacionDto;
 import com.tacs.backend.dtos.votacion.VotacionPostDto;
+import com.tacs.backend.exceptions.AccesoDenegadoException;
 import com.tacs.backend.exceptions.AlternativaNotFoundException;
 import com.tacs.backend.exceptions.EstadoInvalidoException;
 import com.tacs.backend.exceptions.NoParticipanteException;
@@ -653,6 +654,25 @@ class VotacionesServiceImplemTest
   }
 
   @Test
+  void crearVotacionSobreActividadCanceladaPorNoOrganizadorLanzaAccesoDenegadoException()
+  {
+    Actividad actividad = crearActividad(null);
+    actividad.setId("1");
+    actividad.setEstado(TipoEstadoActividad.CANCELADA);
+
+    VotacionPostDto dto = new VotacionPostDto(2, LocalDateTime.now().plusDays(1),
+        List.of(new AlternativaPostDto(LocalDateTime.now().plusDays(2))));
+
+    when(actividadesRepository.findById("1")).thenReturn(Optional.of(actividad));
+
+    inicializarService();
+    assertThatThrownBy(() -> service.crearVotacion("1", dto, "2"))
+        .isInstanceOf(AccesoDenegadoException.class);
+
+    verify(votacionesRepository, never()).save(any());
+  }
+
+  @Test
   void votarRegistraElVotoYDevuelveLaVotacionActualizada()
   {
     Actividad actividad = crearActividad(null);
@@ -677,6 +697,7 @@ class VotacionesServiceImplemTest
   void votarConUsuarioInexistenteLanzaExcepcion()
   {
     Actividad actividad = crearActividad(null);
+    actividad.agregarParticipante(crearUsuarioConId("99"));
     Alternativa alternativa = crearAlternativa("1", 1, LocalDateTime.now().plusDays(2));
     Votacion votacion = crearVotacion(actividad, 2, List.of(alternativa));
 
@@ -694,20 +715,37 @@ class VotacionesServiceImplemTest
   @Test
   void votarConUsuarioQueNoEsParticipanteDeLaActividadLanzaExcepcion()
   {
-    Actividad actividad = crearActividad(null); // sin participantes agregados
-    Usuario noParticipante = crearUsuarioConId("5");
+    Actividad actividad = crearActividad(null); // sin el usuario 5 en participantes
 
     Alternativa alternativa = crearAlternativa("1", 1, LocalDateTime.now().plusDays(2));
     Votacion votacion = crearVotacion(actividad, 2, List.of(alternativa));
 
     when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
-    when(usuarioRepository.findById("5")).thenReturn(Optional.of(noParticipante));
 
     inicializarService();
 
     assertThatThrownBy(() -> service.votar("10", "5", 1))
         .isInstanceOf(NoParticipanteException.class);
 
+    verify(usuarioRepository, never()).findById(any());
+    verify(votacionesRepository, never()).save(any());
+  }
+
+  @Test
+  void votarSobreVotacionCerradaPorUsuarioAjenoLanzaNoParticipanteException()
+  {
+    Actividad actividad = crearActividad(null);
+    Votacion votacion = crearVotacion(actividad, 2, List.of());
+    votacion.setAbierta(false);
+
+    when(votacionesRepository.findById("10")).thenReturn(Optional.of(votacion));
+
+    inicializarService();
+
+    assertThatThrownBy(() -> service.votar("10", "5", 1))
+        .isInstanceOf(NoParticipanteException.class);
+
+    verify(usuarioRepository, never()).findById(any());
     verify(votacionesRepository, never()).save(any());
   }
 

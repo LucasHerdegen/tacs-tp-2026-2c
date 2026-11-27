@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardBody } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { ApiError } from '../../../lib/api';
@@ -27,6 +27,16 @@ export const VotingCreateForm: React.FC<VotingCreateFormProps> = ({
   const [fechasAlternativas, setFechasAlternativas] = useState<string[]>(['']);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const minDateTime = useMemo(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  }, []);
 
   function actualizarFecha(index: number, valor: string) {
     setFechasAlternativas((prev) => prev.map((f, i) => (i === index ? valor : f)));
@@ -60,9 +70,34 @@ export const VotingCreateForm: React.FC<VotingCreateFormProps> = ({
       return;
     }
 
+    if (!fechaLimite) {
+      setError('Ingresá una fecha límite para la votación.');
+      return;
+    }
+
+    const ahora = new Date();
+    const limiteDate = new Date(fechaLimite);
+    if (isNaN(limiteDate.getTime())) {
+      setError('La fecha límite ingresada no es válida.');
+      return;
+    }
+    if (limiteDate <= ahora) {
+      setError('La fecha límite debe ser posterior al momento actual.');
+      return;
+    }
+
     const alternativas = fechasAlternativas.filter(Boolean).map((fecha) => ({ fecha }));
     if (alternativas.length === 0) {
       setError('Proponé al menos una alternativa de fecha.');
+      return;
+    }
+
+    const tieneFechaPasada = alternativas.some((alt) => {
+      const d = new Date(alt.fecha);
+      return isNaN(d.getTime()) || d <= ahora;
+    });
+    if (tieneFechaPasada) {
+      setError('Todas las fechas alternativas deben ser posteriores al momento actual.');
       return;
     }
 
@@ -99,7 +134,7 @@ export const VotingCreateForm: React.FC<VotingCreateFormProps> = ({
           </div>
         )}
 
-        <form className="space-y-4" onSubmit={handleSubmit}>
+        <form className="space-y-4" onSubmit={handleSubmit} noValidate>
           <div>
             <label className="label-text">Quórum mínimo</label>
             <input
@@ -118,6 +153,7 @@ export const VotingCreateForm: React.FC<VotingCreateFormProps> = ({
             <input
               type="datetime-local"
               lang="es-AR"
+              min={minDateTime}
               className="input-field"
               value={fechaLimite}
               onChange={(e) => setFechaLimite(e.target.value)}
@@ -133,6 +169,7 @@ export const VotingCreateForm: React.FC<VotingCreateFormProps> = ({
                   <input
                     type="datetime-local"
                     lang="es-AR"
+                    min={minDateTime}
                     className="input-field"
                     value={fecha}
                     onChange={(e) => actualizarFecha(index, e.target.value)}

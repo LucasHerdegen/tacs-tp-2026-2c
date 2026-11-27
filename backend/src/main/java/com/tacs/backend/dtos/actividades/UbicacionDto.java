@@ -25,6 +25,7 @@ public class UbicacionDto
   @DecimalMax(value = "180.0", message = "La longitud debe estar entre -180 y 180")
   private Double longitud;
 
+  @JsonIgnore
   @AssertTrue(message = "Debe enviar la ciudad o las coordenadas (latitud y longitud)")
   public boolean isUbicacionValida()
   {

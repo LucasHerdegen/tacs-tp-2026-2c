@@ -685,11 +685,14 @@ export const CreateActivity: React.FC = () => {
 
             {/* Botones de Acción */}
             <div className="pt-4 flex justify-end gap-3 border-t border-gray-100">
-              <Link to="/activities">
-                <Button variant="secondary" type="button" disabled={isSubmitting}>
-                  Cancelar
-                </Button>
-              </Link>
+              <Button
+                variant="secondary"
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => navigate('/activities')}
+              >
+                Cancelar
+              </Button>
               <Button variant="primary" type="submit" disabled={isSubmitting}>
                 Crear Actividad
               </Button>

@@ -559,7 +559,14 @@ public class ActividadesServiceImplem implements ActividadesService
 
       if (dto.rangoReprogramacion().horaInicio() != null && dto.rangoReprogramacion().horaFinal() != null)
       {
-        int ventanaHoras = dto.rangoReprogramacion().horaFinal() - dto.rangoReprogramacion().horaInicio();
+        int horaInicio = dto.rangoReprogramacion().horaInicio();
+        int horaFinal = dto.rangoReprogramacion().horaFinal();
+        if (horaFinal <= horaInicio)
+          throw new RangoReprogramacionInvalidoException(
+              "La hora final (%dhs) debe ser mayor a la hora de inicio (%dhs)".formatted(horaFinal, horaInicio),
+              "horaFinal");
+
+        int ventanaHoras = horaFinal - horaInicio;
         if (actividad.getDuracionEstimada() > 0 && ventanaHoras < actividad.getDuracionEstimada())
           throw new RangoReprogramacionInvalidoException(
               "La franja horaria permitida (%d hs) no puede ser menor a la duracion estimada de la actividad (%d hs)"

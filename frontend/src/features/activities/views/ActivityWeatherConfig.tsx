@@ -451,10 +451,8 @@ export const WeatherConfig: React.FC = () => {
               <span>🚫</span>
               <span>Solo el organizador puede configurar el monitoreo climático de esta actividad.</span>
             </div>
-            <Link to={`/activities/${id}`}>
-              <Button variant="secondary" type="button">
-                Volver al detalle
-              </Button>
+            <Link to={`/activities/${id}`} className="btn btn-secondary">
+              Volver al detalle
             </Link>
           </CardBody>
         </Card>
@@ -834,11 +832,14 @@ export const WeatherConfig: React.FC = () => {
 
             {/* Botones de acción */}
             <div className="pt-4 flex justify-end gap-3 border-t border-gray-100">
-              <Link to={`/activities/${id}`}>
-                <Button variant="secondary" type="button" disabled={isSubmitting}>
-                  Cancelar
-                </Button>
-              </Link>
+              <Button
+                variant="secondary"
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => navigate(`/activities/${id}`)}
+              >
+                Cancelar
+              </Button>
 
               <Button variant="primary" type="submit" disabled={isSubmitting}>
                 Guardar Configuración
